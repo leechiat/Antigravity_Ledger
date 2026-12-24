@@ -1,0 +1,2026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Antigravity Ledger</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111b2e;
+      --card-2: #18253e;
+      --border: #243451;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #10b981;
+      --ok-soft: rgba(16, 185, 129, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.15);
+      --err: #f43f5e;
+      --err-soft: rgba(244, 63, 94, 0.14);
+      --purp: #a78bfa;
+      --radius: 14px;
+      --nav-h: 64px;
+    }
+    html.light {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-2: #e2e8f0;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.12);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.14);
+      --err: #e11d48;
+      --err-soft: rgba(225, 29, 72, 0.12);
+      --purp: #7c3aed;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px; line-height: 1.4;
+      overscroll-behavior-y: contain;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    button, input, select, textarea {
+      font: inherit; color: inherit;
+    }
+    button { cursor: pointer; border: none; background: none; }
+    input, select {
+      background: var(--card-2); color: var(--fg);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; outline: none; width: 100%;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    select { appearance: auto; }
+
+    /* App Shell */
+    .app { max-width: 520px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+    header.topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+    .brand-dot.offline { background: var(--warn); }
+    .brand-dot.demo { background: var(--purp); }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .pill-btn {
+      font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 999px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--muted);
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .pill-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .pill-btn.warn { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+
+    main {
+      flex: 1; padding: 12px 14px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));
+    }
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* Cards & Layout */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { min-width: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* Segmented Type Switch */
+    .seg {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: var(--card-2); padding: 4px; border-radius: 12px; margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .seg button {
+      padding: 8px 4px; border-radius: 9px; font-weight: 600; font-size: 13px; color: var(--muted);
+      transition: background 0.12s, color 0.12s;
+    }
+    .seg button.active.exp { background: var(--err-soft); color: var(--err); }
+    .seg button.active.inc { background: var(--ok-soft); color: var(--ok); }
+    .seg button.active.trf { background: var(--accent-soft); color: var(--accent); }
+
+    /* Amount Hero */
+    .amt-wrap { display: flex; gap: 8px; align-items: stretch; }
+    .amt-input {
+      flex: 1; font-size: 26px; font-weight: 700; padding: 10px 14px;
+      letter-spacing: -0.02em; text-align: right;
+    }
+    .curr-select {
+      width: 92px; flex-shrink: 0; font-size: 15px; font-weight: 700;
+      text-align: center; padding: 10px 6px;
+    }
+
+    /* FX Box */
+    .fx-box {
+      margin-top: 8px; padding: 9px 10px; border-radius: 10px;
+      background: var(--accent-soft); border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 12px;
+    }
+    .fx-box.hidden { display: none; }
+    .fx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+    .fx-box label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .fx-box input { padding: 6px 8px; font-size: 13px; background: var(--card); }
+
+    /* Horizontal Pinned Account Chips */
+    .hscroll {
+      display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .hscroll::-webkit-scrollbar { display: none; }
+    .acct-chip {
+      flex: 0 0 auto; text-align: left; padding: 7px 10px; border-radius: 11px;
+      background: var(--card-2); border: 1.5px solid var(--border);
+      min-width: 106px; max-width: 148px;
+    }
+    .acct-chip.active { border-color: var(--accent); background: var(--accent-soft); }
+    .acct-chip .ac-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .acct-chip .ac-bal { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .cap-bar { height: 3px; border-radius: 2px; background: var(--border); margin-top: 4px; overflow: hidden; }
+    .cap-fill { height: 100%; border-radius: 2px; background: var(--ok); }
+    .cap-fill.warn { background: var(--warn); }
+    .cap-fill.full { background: var(--err); }
+
+    /* Category & Subcategory Chips */
+    .chip-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 7px 11px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--fg);
+    }
+    .chip.active { background: var(--accent); color: #06101f; border-color: var(--accent); }
+    .chip.sub.active { background: var(--ok); color: #051b14; border-color: var(--ok); }
+    .chip.tag { padding: 5px 9px; font-size: 11px; }
+    .chip.tag.active { background: var(--purp); color: #0b0717; border-color: var(--purp); }
+
+    /* Buttons */
+    .btn-primary {
+      width: 100%; padding: 13px; border-radius: 12px; font-weight: 700; font-size: 15px;
+      background: var(--accent); color: #06101f;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+    }
+    .btn-primary:active { transform: scale(0.99); }
+    .btn-secondary {
+      padding: 9px 12px; border-radius: 10px; font-weight: 600; font-size: 12px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--fg);
+    }
+    .btn-danger {
+      padding: 9px 12px; border-radius: 10px; font-weight: 600; font-size: 12px;
+      background: var(--err-soft); border: 1px solid var(--err); color: var(--err);
+    }
+
+    /* Lists (Templates, Accounts, History) */
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .list-item:last-child { border-bottom: none; padding-bottom: 2px; }
+    .list-item:first-child { padding-top: 2px; }
+    .li-main { min-width: 0; flex: 1; }
+    .li-title { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .li-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .li-right { text-align: right; flex-shrink: 0; }
+    .badge {
+      display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 6px;
+      border-radius: 6px; background: var(--card-2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .badge.ctx { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .badge.tag { background: rgba(167, 139, 250, 0.16); color: var(--purp); border-color: transparent; }
+    .badge.pend { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    .amt-exp { color: var(--err); font-weight: 700; }
+    .amt-inc { color: var(--ok); font-weight: 700; }
+    .amt-trf { color: var(--accent); font-weight: 700; }
+
+    /* Bottom Navigation */
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      background: var(--card); border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-inner {
+      max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr);
+      height: var(--nav-h);
+    }
+    .nav-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 10px; font-weight: 600; color: var(--muted);
+    }
+    .nav-btn.active { color: var(--accent); }
+    .nav-ico { font-size: 18px; line-height: 1; }
+
+    /* Toast & Modal */
+    .toast {
+      position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+      background: #0f172a; color: #f8fafc; border: 1px solid var(--accent);
+      padding: 10px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4); z-index: 60; transition: all 0.2s;
+      max-width: 92vw; text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); z-index: 70;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 520px; background: var(--card);
+      border-top-left-radius: 18px; border-top-right-radius: 18px;
+      border-top: 1px solid var(--border); padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+      max-height: 88vh; overflow-y: auto;
+    }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+    .edit-banner {
+      background: var(--warn-soft); border: 1px solid var(--warn); color: var(--warn);
+      border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; font-size: 12px; font-weight: 600;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .setup-hero {
+      text-align: center; padding: 18px 12px;
+    }
+    .field-lbl { font-size: 11px; font-weight: 600; color: var(--muted); display: block; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <span id="statusDot" class="brand-dot"></span>
+      <span>Antigravity Ledger</span>
+      <span id="modeBadge" class="badge hidden">DEMO</span>
+    </div>
+    <div class="top-actions">
+      <button id="queueBtn" class="pill-btn warn hidden" title="Pending offline sync">⏳ <span id="queueCount">0</span></button>
+      <button id="tripModeBtn" class="pill-btn" title="Toggle Trip Mode">✈ Trip</button>
+      <button id="syncBtn" class="pill-btn" title="Sync with Google Sheet">↻</button>
+      <button id="themeBtn" class="pill-btn" title="Toggle Light/Dark">◐</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- FIRST-RUN SETUP BANNER (only if not connected & not demo) -->
+    <div id="setupBanner" class="card setup-hero hidden">
+      <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Connect Your Google Sheet</div>
+      <div class="muted" style="font-size:12px;margin-bottom:12px;">
+        Zero financial data is stored on GitHub Pages. Connect your private Google Apps Script Web App URL + Passkey, or try Demo Mode right now.
+      </div>
+      <div class="grid-2">
+        <button id="goSettingsBtn" class="btn-primary" style="padding:10px;font-size:13px;">Connect Sheet</button>
+        <button id="startDemoBtn" class="btn-secondary" style="padding:10px;font-size:13px;">Try Demo Mode</button>
+      </div>
+    </div>
+
+    <!-- ==================== SCREEN 1: + LOG ==================== -->
+    <section id="scr-log" class="screen active">
+      <div id="editBanner" class="edit-banner hidden">
+        <span>Editing existing transaction</span>
+        <button id="cancelEditBtn" style="text-decoration:underline;font-weight:700;">Cancel</button>
+      </div>
+
+      <div id="tripBanner" class="edit-banner hidden" style="background:var(--accent-soft);border-color:var(--accent);color:var(--accent);">
+        <span id="tripBannerText">✈ Trip Mode Active</span>
+        <button id="clearTripBtn" style="text-decoration:underline;font-weight:700;">Turn Off</button>
+      </div>
+
+      <!-- Segmented Type Switch -->
+      <div class="seg" id="typeSeg">
+        <button data-type="Expense" class="active exp">Expense</button>
+        <button data-type="Income" class="inc">Income</button>
+        <button data-type="Transfer" class="trf">Transfer</button>
+      </div>
+
+      <!-- Amount + Currency Dropdown + Auto FX -->
+      <div class="card">
+        <div class="amt-wrap">
+          <input id="amtInput" class="amt-input num" type="number" inputmode="decimal" step="0.01" placeholder="0.00" autocomplete="off" />
+          <select id="currSelect" class="curr-select" aria-label="Transaction Currency"></select>
+        </div>
+        <div id="fxBox" class="fx-box hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span id="fxSummary" class="num" style="font-weight:600;"></span>
+            <button id="fxResetBtn" style="font-size:11px;color:var(--accent);text-decoration:underline;">Reset live FX</button>
+          </div>
+          <div class="fx-grid">
+            <div>
+              <label for="fxRateInput">FX Rate (1 <span id="fxCurrLbl">USD</span> → SGD)</label>
+              <input id="fxRateInput" class="num" type="number" inputmode="decimal" step="0.000001" />
+            </div>
+            <div>
+              <label for="toAmtInput" id="toAmtLbl">Exact Billed (Optional)</label>
+              <input id="toAmtInput" class="num" type="number" inputmode="decimal" step="0.01" placeholder="Auto" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Account Selector(s) -->
+      <div class="card">
+        <div id="fromAcctSection">
+          <div class="card-title">
+            <span id="fromAcctTitle">Pay From Account</span>
+            <span id="fromAcctBalLbl" class="num" style="color:var(--fg);"></span>
+          </div>
+          <div id="fromPinnedStrip" class="hscroll" style="margin-bottom:8px;"></div>
+          <select id="fromAcctSelect" aria-label="From Account"></select>
+        </div>
+
+        <div id="swapWrap" class="hidden" style="text-align:center;margin:8px 0;">
+          <button id="swapAcctBtn" class="pill-btn">⇅ Swap Accounts</button>
+        </div>
+
+        <div id="toAcctSection" class="hidden" style="margin-top:8px;">
+          <div class="card-title">
+            <span id="toAcctTitle">To Account</span>
+            <span id="toAcctBalLbl" class="num" style="color:var(--fg);"></span>
+          </div>
+          <div id="toPinnedStrip" class="hscroll" style="margin-bottom:8px;"></div>
+          <select id="toAcctSelect" aria-label="To Account"></select>
+        </div>
+      </div>
+
+      <!-- Category & Sub-Category Chips -->
+      <div id="catCard" class="card">
+        <div class="card-title">
+          <span>Category</span>
+          <span id="selectedCatLbl" style="color:var(--accent);text-transform:none;letter-spacing:0;"></span>
+        </div>
+        <div id="catChips" class="chip-grid" style="margin-bottom:10px;"></div>
+        <div id="subCatWrap">
+          <div class="card-title" style="margin-bottom:6px;">Sub-Category</div>
+          <div id="subChips" class="chip-grid"></div>
+        </div>
+      </div>
+
+      <!-- Tag + Context (Property / Trip / Claim) + Date + Note -->
+      <div class="card">
+        <div id="tagSection" style="margin-bottom:10px;">
+          <div class="card-title">Lifestyle Tag (Auto-Suggested)</div>
+          <div id="tagChips" class="chip-grid"></div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div>
+            <label class="field-lbl" for="contextSelect">Context (Property / Trip / Claim)</label>
+            <select id="contextSelect"></select>
+          </div>
+          <div>
+            <label class="field-lbl" for="dateInput">Date &amp; Time</label>
+            <div class="row" style="gap:4px;">
+              <input id="dateInput" type="date" style="padding:8px 6px;font-size:12px;" />
+              <input id="timeInput" type="time" style="padding:8px 6px;font-size:12px;width:82px;flex-shrink:0;" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-lbl" for="noteInput">Note (Merchant / Details)</label>
+          <input id="noteInput" type="text" placeholder="e.g. Poulet, Feb rent, Fibre bill..." />
+        </div>
+      </div>
+
+      <button id="saveTxBtn" class="btn-primary">Save Transaction</button>
+    </section>
+
+    <!-- ==================== SCREEN 2: TEMPLATES ==================== -->
+    <section id="scr-templates" class="screen">
+      <div class="card">
+        <div class="card-title">
+          <span>1-Tap Recurring Templates</span>
+          <span id="tplCountLbl">0 presets</span>
+        </div>
+        <input id="tplSearch" type="search" placeholder="Filter templates (e.g. Salary, 115D, Citi)..." style="margin-bottom:8px;" />
+        <div id="tplList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: ACCOUNTS & CAPS ==================== -->
+    <section id="scr-accounts" class="screen">
+      <div class="card">
+        <div class="card-title">
+          <span>4 mpd Card Bonus Caps (Current Cycle)</span>
+          <span id="capCycleLbl">Live</span>
+        </div>
+        <div id="cardCapsList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Accounts · Tap Any to Verify Balance</span>
+          <span id="accSummarySgd" class="num" style="color:var(--fg);"></span>
+        </div>
+        <input id="accSearch" type="search" placeholder="Search account..." style="margin-bottom:8px;" />
+        <div id="accList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 4: HISTORY ==================== -->
+    <section id="scr-history" class="screen">
+      <div class="card">
+        <div class="card-title">
+          <span>Recent Transactions</span>
+          <span id="histCountLbl">0 shown</span>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <input id="histSearch" type="search" placeholder="Search note / cat / acct..." />
+          <select id="histContextFilter"></select>
+        </div>
+        <div id="histList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 5: MORE (MILES & SETTINGS) ==================== -->
+    <section id="scr-more" class="screen">
+      <div class="card">
+        <div class="card-title">
+          <span>Miles Vault</span>
+          <span id="milesTotalBadge" class="num" style="color:var(--ok);font-size:13px;">0 mi</span>
+        </div>
+        <div id="milesForm"></div>
+        <button id="saveMilesBtn" class="btn-primary" style="margin-top:10px;padding:10px;font-size:13px;">Save Miles Snapshot</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Manage Trips &amp; Contexts</span>
+          <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500;">Archive hides from Log · Delete removes</span>
+        </div>
+        <div id="ctxManageList" style="margin-bottom:10px;"></div>
+        <div style="border-top:1px solid var(--border);padding-top:10px;">
+          <div class="grid-2" style="margin-bottom:8px;">
+            <input id="newCtxCode" type="text" placeholder="Code (e.g. 27JP)" />
+            <select id="newCtxType">
+              <option value="Trip">Trip</option>
+              <option value="Property">Property</option>
+              <option value="Claim">Claim</option>
+            </select>
+          </div>
+          <div class="row">
+            <input id="newCtxLabel" type="text" placeholder="Label (e.g. 27JP · Hokkaido)" style="flex:1;" />
+            <button id="addCtxBtn" class="btn-secondary">Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Google Sheet Connection</span></div>
+        <div style="margin-bottom:8px;">
+          <label class="field-lbl" for="cfgUrlInput">Apps Script Web App URL</label>
+          <input id="cfgUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div style="margin-bottom:10px;">
+          <label class="field-lbl" for="cfgKeyInput">Secret Passkey (API_KEY)</label>
+          <input id="cfgKeyInput" type="password" placeholder="Stored only on this device" />
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <button id="saveCfgBtn" class="btn-primary" style="padding:10px;font-size:13px;">Save &amp; Sync</button>
+          <button id="toggleDemoBtn" class="btn-secondary">Toggle Demo Mode</button>
+        </div>
+        <div class="grid-2">
+          <button id="recalcBtn" class="btn-secondary">Recalc Sheet Balances</button>
+          <button id="exportJsonBtn" class="btn-secondary">Export Local JSON</button>
+        </div>
+        <div id="lastSyncLbl" class="muted" style="font-size:11px;margin-top:8px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav">
+    <div class="nav-inner">
+      <button class="nav-btn active" data-scr="log"><span class="nav-ico">＋</span><span>Log</span></button>
+      <button class="nav-btn" data-scr="templates"><span class="nav-ico">⚡</span><span>Templates</span></button>
+      <button class="nav-btn" data-scr="accounts"><span class="nav-ico">💳</span><span>Accounts</span></button>
+      <button class="nav-btn" data-scr="history"><span class="nav-ico">☰</span><span>History</span></button>
+      <button class="nav-btn" data-scr="more"><span class="nav-ico">⚙</span><span>More</span></button>
+    </div>
+  </nav>
+</div>
+
+<!-- MODAL: RECONCILE / TRIP MODE / TX ACTIONS -->
+<div id="modalBackdrop" class="modal-backdrop">
+  <div class="modal-sheet" id="modalContent"></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // STATIC SCHEMA (Cleaned 2027 Categories & Currencies)
+  // =========================================================================
+  const CURRENCIES = ['SGD', 'JPY', 'MYR', 'USD', 'TWD', 'CNY', 'EUR', 'AUD', 'GBP', 'THB', 'KRW', 'IDR'];
+
+  const CATEGORIES = {
+    Expense: {
+      Food: ['Dining_Out', 'Groceries'],
+      Housing: ['Utilities', 'S&CC', 'Phone', 'Internet', 'Household_Items', 'Repair'],
+      Transport: ['Public', 'Ride_Hailing', 'Parking_Tolls'],
+      Health: ['Supplements', 'Biohacking', 'Personal_Care', 'Health_Insurance', 'Dental', 'Medical'],
+      Lifestyle: ['Hobbies', 'Clothing_Shoes', 'Electronics', 'Subscriptions', 'Books_Learning'],
+      Property: ['Mortgage_Interest', 'Maintenance', 'Taxes_Fees', 'Utilities', 'Renovation', 'Insurance'],
+      Travel: ['Flight', 'Accommodation', 'Food', 'Transport', 'Activities', 'Fees'],
+      Gift: ['Parents', 'Family_Friends', 'Charity'],
+      Tax_Fees: ['Income_Tax', 'Work_Membership', 'Invest_Bank_Fees']
+    },
+    Income: {
+      Active_Income: ['Salary', 'Bonus', 'Employer_CPF', 'Flexi'],
+      Passive_Income: ['Rental', 'Dividend', 'Interest', 'Cashback'],
+      One_Off_Income: ['SG_Gov', 'Online_Sale', 'Gifts_AngPao', 'Other']
+    }
+  };
+
+  const EXP_TAGS = ['#CORE', '#OPTI', '#LUX', '#PASSIVE', '#ACTIVE'];
+  const INC_TAGS = ['#ACTIVE', '#PASSIVE', '#ONE_OFF'];
+
+  const DEFAULT_FX = {
+    SGD: 1.0, USD: 1.295, MYR: 0.3125, JPY: 0.00825, TWD: 0.041,
+    CNY: 0.184, EUR: 1.50, AUD: 0.87, GBP: 1.72, THB: 0.039, KRW: 0.00093, IDR: 0.0000781
+  };
+
+  // Card Bonus Cap Rules (matched to your 5 SG miles cards)
+  const CAP_RULES = [
+    { id: 'ls_food', label: 'Lady Solitaire · Food', acct: 'Lady Solitaire', cap: 750, cycle: 'cal', filter: t => t.category === 'Food' },
+    { id: 'ls_trv', label: 'Lady Solitaire · Travel', acct: 'Lady Solitaire', cap: 750, cycle: 'cal', filter: t => t.category === 'Travel' },
+    { id: 'uob_din', label: 'UOB Plat · Dining', acct: 'UOB Platinum', cap: 600, cycle: 'cal', filter: t => t.subCategory === 'Dining_Out' },
+    { id: 'uob_onl', label: 'UOB Plat · Non-Dining', acct: 'UOB Platinum', cap: 600, cycle: 'cal', filter: t => t.subCategory !== 'Dining_Out' },
+    { id: 'crmc', label: 'Citi Rewards (9th–8th)', acct: 'Citi Rewards', cap: 1000, cycle: '9th', filter: () => true },
+    { id: 'dbsw', label: 'DBS Woman · Online', acct: 'DBS Woman', cap: 1000, cycle: 'cal', filter: () => true },
+    { id: 'hsbc', label: 'HSBC Revolution', acct: 'HSBC Revolution', cap: 1000, cycle: 'cal', filter: () => true }
+  ];
+
+  // Generic Demo Dataset (zero real personal net worth stored in static repo!)
+  function makeDemoData() {
+    const today = todayStr();
+    return {
+      accounts: [
+        { name: 'DBS', currency: 'SGD', group: 'SG Banks', pinned: true, opening: 5000, balance: 5000, active: true, notes: 'Demo SG bank' },
+        { name: 'Citi Rewards', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: -240, balance: -240, active: true, notes: 'Cap S$1k (9th–8th)' },
+        { name: 'UOB Platinum', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: -85, balance: -85, active: true, notes: 'Dining S$600 + Online S$600' },
+        { name: 'Lady Solitaire', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: -60, balance: -60, active: true, notes: 'Food S$750 + Travel S$750' },
+        { name: 'DBS Woman', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: -120, balance: -120, active: true, notes: 'Cap S$1k' },
+        { name: 'Trust Card', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: 0, balance: 0, active: true, notes: '0% FX overseas' },
+        { name: 'Vouchers', currency: 'SGD', group: 'SG Cash & Wallets', pinned: true, opening: 300, balance: 300, active: true, notes: 'CDC / Supermarket' },
+        { name: 'TNG', currency: 'MYR', group: 'MYR & FX', pinned: true, opening: 800, balance: 800, active: true, notes: 'MYR eWallet' },
+        { name: 'Maybank', currency: 'MYR', group: 'MYR & FX', pinned: false, opening: 2500, balance: 2500, active: true, notes: '' },
+        { name: 'Yen', currency: 'JPY', group: 'MYR & FX', pinned: false, opening: 50000, balance: 50000, active: true, notes: 'Physical JPY' },
+        { name: 'OA', currency: 'SGD', group: 'CPF & Retirement', pinned: false, opening: 10000, balance: 10000, active: true, notes: '' },
+        { name: 'Vanguard', currency: 'USD', group: 'Brokerage & Invest', pinned: false, opening: 1000, balance: 1000, active: true, notes: 'USD brokerage' }
+      ],
+      templates: [
+        { name: 'Agilent Claimable Internet', type: 'Expense', category: 'Housing', subCategory: 'Internet', fromAccount: 'Citi Rewards', toAccount: '', amount: 45, currency: 'SGD', tag: '#CORE', context: 'Agilent_Claim', note: 'Home fibre internet' },
+        { name: '115D Master Bed Rental', type: 'Income', category: 'Passive_Income', subCategory: 'Rental', fromAccount: '', toAccount: 'DBS', amount: 1250, currency: 'SGD', tag: '#PASSIVE', context: '115D_Rental', note: 'Monthly rental' },
+        { name: 'Employee CPF OW', type: 'Transfer', category: '', subCategory: '', fromAccount: 'DBS', toAccount: 'OA', amount: 1600, currency: 'SGD', tag: '', context: '', note: 'Monthly CPF OW' },
+        { name: 'Pay Citi Rewards Bill', type: 'Transfer', category: '', subCategory: '', fromAccount: 'DBS', toAccount: 'Citi Rewards', amount: 0, currency: 'SGD', tag: '', context: '', note: 'CC bill payment' }
+      ],
+      miles: [
+        { program: 'KrisFlyer Base', account: 'Krisflyer Miles', raw: 40000, op: 'mul', factor: 1, updated: today },
+        { program: 'UOB', account: 'UOB Miles', raw: 25000, op: 'mul', factor: 2, updated: today },
+        { program: 'CRMC', account: 'CRMC Miles', raw: 100000, op: 'div', factor: 2.5, updated: today },
+        { program: 'DBS', account: 'DBS Miles', raw: 4000, op: 'mul', factor: 2, updated: today },
+        { program: 'HSBC', account: 'Revolution Miles', raw: 12000, op: 'div', factor: 3.3333333333, updated: today }
+      ],
+      fx: Object.assign({}, DEFAULT_FX),
+      contexts: [
+        { code: '115D_Own', type: 'Property', label: '115D Canberra (Own Stay)', active: true },
+        { code: '115D_Rental', type: 'Property', label: '115D Canberra (Master Bed Rental)', active: true },
+        { code: 'Grace', type: 'Property', label: 'Grace Residence (Penang)', active: true },
+        { code: 'Kerapu', type: 'Property', label: '20 Taman Kerapu (Penang)', active: true },
+        { code: 'Marvell', type: 'Property', label: 'Marvell City (Surabaya)', active: true },
+        { code: 'Agilent_Claim', type: 'Claim', label: 'Agilent Claimable (Internet / Work)', active: true },
+        { code: '27SA', type: 'Trip', label: '27SA · South America & Antarctica', active: true },
+        { code: '27QM', type: 'Trip', label: '27QM · Qing Ming', active: true }
+      ],
+      transactions: [
+        { id: 'demo-1', date: today, time: '12:30', type: 'Expense', category: 'Food', subCategory: 'Dining_Out', fromAccount: 'UOB Platinum', toAccount: '', amount: 18.50, currency: 'SGD', fxToSgd: 1, sgdAmount: 18.50, toAmount: null, balFromAfter: -85, balToAfter: null, tag: '#LUX', context: '', note: 'Demo lunch' },
+        { id: 'demo-2', date: today, time: '09:15', type: 'Expense', category: 'Food', subCategory: 'Groceries', fromAccount: 'Lady Solitaire', toAccount: '', amount: 42.30, currency: 'SGD', fxToSgd: 1, sgdAmount: 42.30, toAmount: null, balFromAfter: -60, balToAfter: null, tag: '#CORE', context: '', note: 'FairPrice groceries' }
+      ]
+    };
+  }
+
+  // =========================================================================
+  // LOCAL STATE & PERSISTENCE
+  // =========================================================================
+  const LS = {
+    CFG: 'ledger27_cfg_v1',
+    DATA: 'ledger27_data_v1',
+    QUEUE: 'ledger27_queue_v1',
+    TRIP: 'ledger27_trip_v1',
+    THEME: 'ledger27_theme_v1'
+  };
+
+  let cfg = loadJson(LS.CFG, { url: '', key: '', demo: false, lastSync: '' });
+  let db = loadJson(LS.DATA, null);
+  let queue = loadJson(LS.QUEUE, []);
+  let tripMode = loadJson(LS.TRIP, { active: false, context: '', currency: 'JPY' });
+
+  const form = {
+    editId: null,
+    type: 'Expense',
+    fromAccount: '',
+    toAccount: '',
+    currency: 'SGD',
+    category: 'Food',
+    subCategory: 'Dining_Out',
+    tag: '#CORE',
+    tagManual: false,
+    fxManual: false,
+    context: ''
+  };
+
+  let activeScreen = 'log';
+  let syncing = false;
+
+  // =========================================================================
+  // HELPERS
+  // =========================================================================
+  function loadJson(key, fb) {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fb; } catch { return fb; }
+  }
+  function saveJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  }
+  function $(id) { return document.getElementById(id); }
+  function r2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+  function r6(n) { return Math.round((Number(n) || 0) * 1000000) / 1000000; }
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+  function nowTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  }
+  function uuid() {
+    if (crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+  function fmtAmt(val, curr = 'SGD') {
+    const n = Number(val) || 0;
+    const dec = (curr === 'JPY' || curr === 'IDR' || curr === 'KRW') ? 0 : 2;
+    const sym = { SGD:'S$', USD:'US$', MYR:'RM', JPY:'¥', EUR:'€', GBP:'£', CNY:'¥', TWD:'NT$', AUD:'A$', THB:'฿', KRW:'₩', IDR:'Rp' }[curr] || (curr + ' ');
+    return `${n < 0 ? '−' : ''}${sym}${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+  }
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+  function getAcc(name) {
+    return (db?.accounts || []).find(a => a.name === name) || null;
+  }
+  function getFx(curr) {
+    return (db?.fx && db.fx[curr]) || DEFAULT_FX[curr] || 1;
+  }
+  function convertAmt(amt, txCurr, acctCurr, txFx) {
+    if (txCurr === acctCurr) return r2(amt);
+    const sgd = amt * (txFx || getFx(txCurr));
+    if (acctCurr === 'SGD') return r2(sgd);
+    return r2(sgd / getFx(acctCurr));
+  }
+
+  // =========================================================================
+  // SMART AUTO-TAG ENGINE
+  // =========================================================================
+  function suggestTag() {
+    if (form.type === 'Transfer') return '';
+    if (form.type === 'Income') {
+      if (form.category === 'Passive_Income') return '#PASSIVE';
+      if (form.category === 'One_Off_Income') return '#ONE_OFF';
+      return '#ACTIVE';
+    }
+    // Context overrides first
+    const ctxObj = (db?.contexts || []).find(c => c.code === form.context);
+    if (form.context === '115D_Own') return '#CORE';
+    if (['115D_Rental', 'Grace', 'Kerapu', 'Marvell'].includes(form.context)) return '#PASSIVE';
+    if (ctxObj && ctxObj.type === 'Trip') return '#LUX';
+
+    const c = form.category, s = form.subCategory;
+    const amt = parseFloat($('amtInput').value) || 0;
+    const fxRate = parseFloat($('fxRateInput').value) || getFx(form.currency);
+    const sgd = amt * fxRate;
+
+    if (c === 'Travel') return '#LUX';
+    if (c === 'Tax_Fees') return s === 'Invest_Bank_Fees' ? '#PASSIVE' : '#ACTIVE';
+    if (c === 'Property') return '#PASSIVE';
+    if (c === 'Gift') return s === 'Parents' ? '#CORE' : '#LUX';
+    if (c === 'Health') return s === 'Health_Insurance' ? '#CORE' : '#OPTI';
+    if (c === 'Lifestyle') return s === 'Hobbies' ? '#LUX' : '#OPTI';
+    if (c === 'Housing') return s === 'Household_Items' ? '#OPTI' : '#CORE';
+    if (c === 'Transport') return s === 'Ride_Hailing' ? '#LUX' : '#CORE';
+    if (c === 'Food') {
+      if (s === 'Groceries') return '#CORE';
+      return sgd > 6 ? '#LUX' : '#CORE';
+    }
+    return '#CORE';
+  }
+
+  // =========================================================================
+  // CARD BONUS CAPS ENGINE (Current Cycle)
+  // =========================================================================
+  function computeCardCaps() {
+    const txs = db?.transactions || [];
+    const now = new Date();
+    const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+    const calStart = `${y}-${String(m).padStart(2,'0')}-01`;
+    const calEnd = `${y}-${String(m).padStart(2,'0')}-31`;
+    // 9th–8th cycle for Citi Rewards
+    let sy = y, sm = m;
+    if (d < 9) { sm -= 1; if (sm < 1) { sm = 12; sy -= 1; } }
+    let ey = sy, em = sm + 1;
+    if (em > 12) { em = 1; ey += 1; }
+    const c9Start = `${sy}-${String(sm).padStart(2,'0')}-09`;
+    const c9End = `${ey}-${String(em).padStart(2,'0')}-08`;
+
+    return CAP_RULES.map(rule => {
+      const st = rule.cycle === '9th' ? c9Start : calStart;
+      const en = rule.cycle === '9th' ? c9End : calEnd;
+      let spent = 0;
+      for (const t of txs) {
+        if (t.type !== 'Expense' || t.fromAccount !== rule.acct) continue;
+        if (t.date < st || t.date > en) continue;
+        if (rule.filter(t)) spent += Number(t.sgdAmount) || 0;
+      }
+      return { ...rule, spent: r2(spent), pct: Math.min(100, (spent / rule.cap) * 100), range: `${st.slice(5)} → ${en.slice(5)}` };
+    });
+  }
+
+  // =========================================================================
+  // SYNC & OFFLINE QUEUE ENGINE
+  // =========================================================================
+  function updateHeaderIndicators() {
+    const dot = $('statusDot');
+    const badge = $('modeBadge');
+    const qBtn = $('queueBtn');
+
+    dot.className = 'brand-dot';
+    if (cfg.demo) {
+      dot.classList.add('demo');
+      badge.textContent = 'DEMO';
+      badge.classList.remove('hidden');
+    } else if (!navigator.onLine) {
+      dot.classList.add('offline');
+      badge.textContent = 'OFFLINE';
+      badge.classList.remove('hidden');
+    } else if (!cfg.url) {
+      dot.classList.add('offline');
+      badge.textContent = 'SETUP';
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+
+    if (queue.length > 0 && !cfg.demo) {
+      qBtn.classList.remove('hidden');
+      $('queueCount').textContent = String(queue.length);
+    } else {
+      qBtn.classList.add('hidden');
+    }
+
+    const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
+    $('setupBanner').classList.toggle('hidden', !showSetup);
+    $('lastSyncLbl').textContent = cfg.demo
+      ? 'Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'Not synced yet.');
+  }
+
+  async function apiGet(action) {
+    const url = `${cfg.url}?action=${encodeURIComponent(action)}&key=${encodeURIComponent(cfg.key)}`;
+    const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Sync failed');
+    return data;
+  }
+
+  async function apiPost(payload) {
+    // text/plain avoids CORS preflight OPTIONS on Google Apps Script!
+    const res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...payload, key: cfg.key }),
+      redirect: 'follow'
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Write failed');
+    return data;
+  }
+
+  async function flushQueue() {
+    if (cfg.demo || !cfg.url || !cfg.key || !navigator.onLine || syncing || queue.length === 0) return;
+    syncing = true;
+    try {
+      while (queue.length > 0) {
+        const item = queue[0];
+        const res = await apiPost(item.payload);
+        queue.shift();
+        saveJson(LS.QUEUE, queue);
+        if (res.accounts) db.accounts = res.accounts;
+        if (res.tx) {
+          const i = db.transactions.findIndex(x => x.id === res.tx.id);
+          if (i >= 0) db.transactions[i] = { ...res.tx, _pending: false };
+        }
+        saveJson(LS.DATA, db);
+      }
+      cfg.lastSync = new Date().toISOString();
+      saveJson(LS.CFG, cfg);
+      renderAll();
+      toast('Offline queue synced ✓');
+    } catch (err) {
+      console.warn('Queue flush paused:', err);
+    } finally {
+      syncing = false;
+      updateHeaderIndicators();
+    }
+  }
+
+  async function syncBootstrap(silent = false) {
+    if (cfg.demo) {
+      if (!silent) toast('Demo Mode active');
+      return;
+    }
+    if (!cfg.url || !cfg.key) {
+      if (!silent) toast('Enter Web App URL & Passkey in More');
+      return;
+    }
+    if (!navigator.onLine) {
+      if (!silent) toast('Offline — using cached data');
+      return;
+    }
+    $('syncBtn').textContent = '…';
+    try {
+      await flushQueue();
+      const res = await apiGet('bootstrap');
+      db = res.data;
+      saveJson(LS.DATA, db);
+      cfg.lastSync = new Date().toISOString();
+      saveJson(LS.CFG, cfg);
+      ensureDefaultFormSelections();
+      renderAll();
+      if (!silent) toast('Synced with Google Sheet ✓');
+    } catch (err) {
+      if (!silent) toast('Sync error: ' + err.message);
+    } finally {
+      $('syncBtn').textContent = '↻';
+      updateHeaderIndicators();
+    }
+  }
+
+  // =========================================================================
+  // LOCAL OPTIMISTIC BALANCE APPLY (0ms Instant Feedback!)
+  // =========================================================================
+  function computeLocalDeltas(tx) {
+    const hasToAmt = tx.toAmount !== null && tx.toAmount !== undefined && tx.toAmount !== '' && !isNaN(Number(tx.toAmount));
+    let dFrom = 0, dTo = 0;
+    const fAcc = getAcc(tx.fromAccount);
+    const tAcc = getAcc(tx.toAccount);
+
+    if (tx.type === 'Reconcile') {
+      if (tAcc) dTo = r2(tx.amount);
+      else if (fAcc) dFrom = r2(tx.amount);
+      return { dFrom, dTo };
+    }
+    if (tx.type === 'Expense' && fAcc) {
+      const nativeAmt = (hasToAmt && tx.currency !== fAcc.currency)
+        ? Math.abs(Number(tx.toAmount))
+        : convertAmt(tx.amount, tx.currency, fAcc.currency, tx.fxToSgd);
+      dFrom = -r2(nativeAmt);
+    } else if (tx.type === 'Income' && tAcc) {
+      const nativeAmt = (hasToAmt && tx.currency !== tAcc.currency)
+        ? Math.abs(Number(tx.toAmount))
+        : convertAmt(tx.amount, tx.currency, tAcc.currency, tx.fxToSgd);
+      dTo = r2(nativeAmt);
+    } else if (tx.type === 'Transfer') {
+      if (fAcc) dFrom = -r2(convertAmt(tx.amount, tx.currency, fAcc.currency, tx.fxToSgd));
+      if (tAcc) {
+        const recAmt = hasToAmt ? Math.abs(Number(tx.toAmount)) : convertAmt(tx.amount, tx.currency, tAcc.currency, tx.fxToSgd);
+        dTo = r2(recAmt);
+      }
+    }
+    return { dFrom, dTo };
+  }
+
+  function applyLocalRecalc() {
+    // Replays local opening -> current for Demo mode or optimistic edit/delete
+    const map = {};
+    db.accounts.forEach(a => { map[a.name] = a.opening; });
+    const chron = db.transactions.slice().sort((a, b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time));
+    chron.forEach(t => {
+      const { dFrom, dTo } = computeLocalDeltas(t);
+      if (t.fromAccount && map.hasOwnProperty(t.fromAccount)) {
+        map[t.fromAccount] = r2(map[t.fromAccount] + dFrom);
+        t.balFromAfter = map[t.fromAccount];
+      } else t.balFromAfter = null;
+      if (t.toAccount && map.hasOwnProperty(t.toAccount)) {
+        map[t.toAccount] = r2(map[t.toAccount] + dTo);
+        t.balToAfter = map[t.toAccount];
+      } else t.balToAfter = null;
+    });
+    db.accounts.forEach(a => { a.balance = r2(map[a.name]); });
+    db.transactions = chron.reverse();
+  }
+
+  async function submitMutation(action, payload, optimisticFn, successMsg) {
+    optimisticFn();
+    saveJson(LS.DATA, db);
+    renderAll();
+    if (successMsg) toast(successMsg);
+
+    if (cfg.demo) return;
+    if (!cfg.url || !cfg.key) {
+      toast('Saved locally (connect Sheet in More to sync)');
+      return;
+    }
+
+    const qItem = { id: uuid(), payload: { action, ...payload } };
+    if (!navigator.onLine) {
+      queue.push(qItem);
+      saveJson(LS.QUEUE, queue);
+      updateHeaderIndicators();
+      return;
+    }
+
+    try {
+      const res = await apiPost(qItem.payload);
+      if (res.accounts) db.accounts = res.accounts;
+      if (res.tx) {
+        const idx = db.transactions.findIndex(x => x.id === res.tx.id);
+        if (idx >= 0) db.transactions[idx] = { ...res.tx, _pending: false };
+      }
+      if (res.miles) db.miles = res.miles;
+      if (res.contexts) db.contexts = res.contexts;
+      saveJson(LS.DATA, db);
+      cfg.lastSync = new Date().toISOString();
+      saveJson(LS.CFG, cfg);
+      renderAll();
+    } catch (err) {
+      // Fall back to offline queue automatically!
+      queue.push(qItem);
+      saveJson(LS.QUEUE, queue);
+      updateHeaderIndicators();
+      toast('Queued for sync (' + err.message + ')');
+    }
+  }
+
+  // =========================================================================
+  // RENDERING: LOG FORM
+  // =========================================================================
+  function ensureDefaultFormSelections() {
+    if (!db || !db.accounts.length) return;
+    const active = db.accounts.filter(a => a.active);
+    if (!getAcc(form.fromAccount)) {
+      form.fromAccount = (active.find(a => a.name === 'Citi Rewards') || active[0]).name;
+    }
+    if (!getAcc(form.toAccount)) {
+      form.toAccount = (active.find(a => a.name === 'DBS') || active[0]).name;
+    }
+  }
+
+  function renderCurrencySelect() {
+    const sel = $('currSelect');
+    sel.innerHTML = CURRENCIES.map(c => `<option value="${c}">${c}</option>`).join('');
+    sel.value = form.currency;
+  }
+
+  function updateFxPanel() {
+    const amt = parseFloat($('amtInput').value) || 0;
+    const fAcc = getAcc(form.fromAccount);
+    const tAcc = getAcc(form.toAccount);
+    const targetCurr = form.type === 'Income' ? (tAcc?.currency || 'SGD')
+      : form.type === 'Transfer' ? (tAcc?.currency || 'SGD')
+      : (fAcc?.currency || 'SGD');
+    const sourceCurr = form.type === 'Transfer' ? (fAcc?.currency || 'SGD') : form.currency;
+
+    const needsFx = (form.currency !== 'SGD') || (form.currency !== targetCurr) || (form.type === 'Transfer' && sourceCurr !== targetCurr);
+    const box = $('fxBox');
+    box.classList.toggle('hidden', !needsFx);
+    if (!needsFx) return;
+
+    const rate = form.fxManual ? (parseFloat($('fxRateInput').value) || getFx(form.currency)) : getFx(form.currency);
+    if (!form.fxManual) $('fxRateInput').value = rate;
+    $('fxCurrLbl').textContent = form.currency;
+
+    const sgd = r2(amt * rate);
+    if (form.type === 'Transfer' && fAcc && tAcc && fAcc.currency !== tAcc.currency) {
+      const estTo = convertAmt(amt, form.currency, tAcc.currency, rate);
+      $('toAmtLbl').textContent = `Exact Received (${tAcc.currency})`;
+      $('toAmtInput').placeholder = amt > 0 ? estTo.toFixed(2) : 'Auto';
+      $('fxSummary').textContent = amt > 0
+        ? `${fmtAmt(amt, form.currency)} ≈ ${fmtAmt(estTo, tAcc.currency)} (${fmtAmt(sgd, 'SGD')})`
+        : `1 ${form.currency} = S$${rate} · Transfer ${fAcc.currency} → ${tAcc.currency}`;
+    } else if (form.currency !== targetCurr) {
+      const estNative = convertAmt(amt, form.currency, targetCurr, rate);
+      $('toAmtLbl').textContent = `Exact Billed (${targetCurr}, optional)`;
+      $('toAmtInput').placeholder = amt > 0 ? estNative.toFixed(2) : 'Auto';
+      $('fxSummary').textContent = amt > 0
+        ? `${fmtAmt(amt, form.currency)} ≈ ${fmtAmt(estNative, targetCurr)}`
+        : `Live FX: 1 ${form.currency} = S$${rate}`;
+    } else {
+      $('toAmtLbl').textContent = `Override (${targetCurr}, optional)`;
+      $('toAmtInput').placeholder = 'Auto';
+      $('fxSummary').textContent = amt > 0
+        ? `Locked FX: ${fmtAmt(amt, form.currency)} = ${fmtAmt(sgd, 'SGD')}`
+        : `Live FX: 1 ${form.currency} = S$${rate}`;
+    }
+  }
+
+  function renderAccountPickers() {
+    const accs = (db?.accounts || []).filter(a => a.active);
+    const pinned = accs.filter(a => a.pinned);
+    const caps = computeCardCaps();
+    const capByAcct = {};
+    caps.forEach(c => {
+      if (!capByAcct[c.acct] || c.pct > capByAcct[c.acct].pct) capByAcct[c.acct] = c;
+    });
+
+    const groups = {};
+    accs.forEach(a => { (groups[a.group] = groups[a.group] || []).push(a); });
+    const optsHtml = Object.keys(groups).map(g =>
+      `<optgroup label="${esc(g)}">${groups[g].map(a =>
+        `<option value="${esc(a.name)}">${esc(a.name)} (${a.currency}) · ${fmtAmt(a.balance, a.currency)}</option>`
+      ).join('')}</optgroup>`
+    ).join('');
+
+    const buildChips = (selectedName, which) => pinned.map(a => {
+      const cap = capByAcct[a.name];
+      const fillCls = cap ? (cap.pct >= 95 ? 'full' : cap.pct >= 75 ? 'warn' : '') : '';
+      return `
+        <button type="button" class="acct-chip ${a.name === selectedName ? 'active' : ''}" data-which="${which}" data-acct="${esc(a.name)}">
+          <div class="ac-name">${esc(a.name)}</div>
+          <div class="ac-bal num">${fmtAmt(a.balance, a.currency)}</div>
+          ${cap ? `<div class="cap-bar" title="${esc(cap.label)}: S$${cap.spent}/${cap.cap}"><div class="cap-fill ${fillCls}" style="width:${cap.pct}%"></div></div>` : ''}
+        </button>`;
+    }).join('');
+
+    const showFrom = form.type === 'Expense' || form.type === 'Transfer';
+    const showTo = form.type === 'Income' || form.type === 'Transfer';
+    $('fromAcctSection').classList.toggle('hidden', !showFrom);
+    $('toAcctSection').classList.toggle('hidden', !showTo);
+    $('swapWrap').classList.toggle('hidden', form.type !== 'Transfer');
+
+    $('fromAcctTitle').textContent = form.type === 'Transfer' ? 'From Account' : 'Pay From Account';
+    $('toAcctTitle').textContent = form.type === 'Transfer' ? 'To Account' : 'Deposit Into Account';
+
+    $('fromPinnedStrip').innerHTML = buildChips(form.fromAccount, 'from');
+    $('toPinnedStrip').innerHTML = buildChips(form.toAccount, 'to');
+    $('fromAcctSelect').innerHTML = optsHtml;
+    $('toAcctSelect').innerHTML = optsHtml;
+    $('fromAcctSelect').value = form.fromAccount;
+    $('toAcctSelect').value = form.toAccount;
+
+    const fa = getAcc(form.fromAccount), ta = getAcc(form.toAccount);
+    $('fromAcctBalLbl').textContent = fa ? `${fa.currency} · ${fmtAmt(fa.balance, fa.currency)}` : '';
+    $('toAcctBalLbl').textContent = ta ? `${ta.currency} · ${fmtAmt(ta.balance, ta.currency)}` : '';
+  }
+
+  function renderCategoryChips() {
+    const isTrf = form.type === 'Transfer';
+    $('catCard').classList.toggle('hidden', isTrf);
+    $('tagSection').classList.toggle('hidden', isTrf);
+    if (isTrf) return;
+
+    const catMap = CATEGORIES[form.type];
+    const catKeys = Object.keys(catMap);
+    if (!catMap[form.category]) form.category = catKeys[0];
+    const subs = catMap[form.category];
+    if (!subs.includes(form.subCategory)) form.subCategory = subs[0];
+
+    $('selectedCatLbl').textContent = `${form.category.replace('_', ' ')} › ${form.subCategory.replace(/_/g, ' ')}`;
+    $('catChips').innerHTML = catKeys.map(k =>
+      `<button type="button" class="chip ${k === form.category ? 'active' : ''}" data-cat="${k}">${k.replace('_', ' & ')}</button>`
+    ).join('');
+    $('subChips').innerHTML = subs.map(s =>
+      `<button type="button" class="chip sub ${s === form.subCategory ? 'active' : ''}" data-sub="${s}">${s.replace(/_/g, ' ')}</button>`
+    ).join('');
+
+    if (!form.tagManual) form.tag = suggestTag();
+    const tags = form.type === 'Income' ? INC_TAGS : EXP_TAGS;
+    $('tagChips').innerHTML = tags.map(t =>
+      `<button type="button" class="chip tag ${t === form.tag ? 'active' : ''}" data-tag="${t}">${t}</button>`
+    ).join('');
+  }
+
+  function renderContextSelects() {
+    const ctxs = db?.contexts || [];
+    const activeCtxs = ctxs.filter(c => c.active !== false || (form.context && c.code === form.context));
+    const byType = { Property: [], Trip: [], Claim: [], Other: [] };
+    activeCtxs.forEach(c => { (byType[c.type] || byType.Other).push(c); });
+    let opts = `<option value="">— Daily (None) —</option>`;
+    for (const [grp, list] of Object.entries(byType)) {
+      if (!list.length) continue;
+      opts += `<optgroup label="${grp}">${list.map(c => `<option value="${esc(c.code)}">${esc(c.label)}${c.active === false ? ' (Archived)' : ''}</option>`).join('')}</optgroup>`;
+    }
+    $('contextSelect').innerHTML = opts;
+    $('contextSelect').value = form.context;
+
+    const prevFilter = $('histContextFilter').value;
+    const actHist = ctxs.filter(c => c.active !== false);
+    const arcHist = ctxs.filter(c => c.active === false);
+    let hOpts = `<option value="">All Contexts</option>`;
+    if (actHist.length) {
+      hOpts += `<optgroup label="Active">${actHist.map(c => `<option value="${esc(c.code)}">${esc(c.code)} (${esc(c.type)})</option>`).join('')}</optgroup>`;
+    }
+    if (arcHist.length) {
+      hOpts += `<optgroup label="Archived">${arcHist.map(c => `<option value="${esc(c.code)}">${esc(c.code)} · Archived</option>`).join('')}</optgroup>`;
+    }
+    $('histContextFilter').innerHTML = hOpts;
+    $('histContextFilter').value = prevFilter;
+  }
+
+  function renderTripBanner() {
+    const btn = $('tripModeBtn');
+    const ban = $('tripBanner');
+    btn.classList.toggle('active', tripMode.active);
+    ban.classList.toggle('hidden', !tripMode.active);
+    if (tripMode.active) {
+      btn.textContent = `✈ ${tripMode.context}`;
+      $('tripBannerText').textContent = `✈ Trip Mode: ${tripMode.context} · Default ${tripMode.currency} & Travel`;
+    } else {
+      btn.textContent = '✈ Trip';
+    }
+  }
+
+  // =========================================================================
+  // RENDERING: TEMPLATES, ACCOUNTS, HISTORY, MILES
+  // =========================================================================
+  function renderTemplates() {
+    const q = ($('tplSearch').value || '').trim().toLowerCase();
+    const tpls = (db?.templates || []).filter(t =>
+      !q || (t.name + ' ' + t.category + ' ' + t.fromAccount + ' ' + t.toAccount + ' ' + t.context).toLowerCase().includes(q)
+    );
+    $('tplCountLbl').textContent = `${tpls.length} presets`;
+    $('tplList').innerHTML = tpls.length ? tpls.map((t, i) => `
+      <div class="list-item">
+        <div class="li-main">
+          <div class="li-title">
+            <span>${esc(t.name)}</span>
+            ${t.context ? `<span class="badge ctx">${esc(t.context)}</span>` : ''}
+          </div>
+          <div class="li-sub">
+            ${esc(t.type)} · ${t.fromAccount ? esc(t.fromAccount) : ''}${t.fromAccount && t.toAccount ? ' → ' : ''}${t.toAccount ? esc(t.toAccount) : ''}
+            ${t.amount > 0 ? `· <b class="num">${fmtAmt(t.amount, t.currency)}</b>` : '· variable amt'}
+          </div>
+        </div>
+        <div class="row" style="gap:5px;flex-shrink:0;">
+          <button class="btn-secondary" data-tpl-fill="${i}">Fill</button>
+          ${t.amount > 0 ? `<button class="btn-secondary" style="border-color:var(--ok);color:var(--ok);" data-tpl-go="${i}">Log</button>` : ''}
+        </div>
+      </div>
+    `).join('') : `<div class="muted" style="padding:12px 0;text-align:center;">No matching templates.</div>`;
+    $('tplList')._items = tpls;
+  }
+
+  function renderAccountsScreen() {
+    const caps = computeCardCaps();
+    $('cardCapsList').innerHTML = caps.map(c => {
+      const cls = c.pct >= 95 ? 'full' : c.pct >= 75 ? 'warn' : '';
+      return `
+        <div style="margin-bottom:9px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+            <span style="font-weight:600;">${esc(c.label)}</span>
+            <span class="num"><b style="color:${cls === 'full' ? 'var(--err)' : cls === 'warn' ? 'var(--warn)' : 'var(--fg)'}">S$${c.spent.toFixed(0)}</b> / S$${c.cap}</span>
+          </div>
+          <div class="cap-bar" style="height:6px;"><div class="cap-fill ${cls}" style="width:${c.pct}%"></div></div>
+        </div>`;
+    }).join('');
+
+    const q = ($('accSearch').value || '').trim().toLowerCase();
+    const accs = (db?.accounts || []).filter(a => a.active && (!q || (a.name + ' ' + a.group + ' ' + a.currency).toLowerCase().includes(q)));
+    const liquidGroups = new Set(['SG Banks', 'Credit Cards', 'SG Cash & Wallets', 'MYR & FX']);
+    let liqSgd = 0;
+    (db?.accounts || []).filter(a => a.active && liquidGroups.has(a.group)).forEach(a => {
+      liqSgd += a.balance * getFx(a.currency);
+    });
+    $('accSummarySgd').textContent = `Liquid Net: ${fmtAmt(liqSgd, 'SGD')}`;
+
+    const groups = {};
+    accs.forEach(a => { (groups[a.group] = groups[a.group] || []).push(a); });
+    $('accList').innerHTML = Object.entries(groups).map(([g, list]) => `
+      <div style="font-size:11px;font-weight:700;color:var(--accent);margin:10px 0 4px;">${esc(g)}</div>
+      ${list.map(a => {
+        const sgd = a.balance * getFx(a.currency);
+        return `
+          <div class="list-item" style="cursor:pointer;" data-reconcile="${esc(a.name)}">
+            <div class="li-main">
+              <div class="li-title">
+                <span>${esc(a.name)}</span>
+                <span class="badge">${esc(a.currency)}</span>
+              </div>
+              ${a.notes ? `<div class="li-sub">${esc(a.notes)}</div>` : ''}
+            </div>
+            <div class="li-right num">
+              <div style="font-weight:700;color:${a.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(a.balance, a.currency)}</div>
+              ${a.currency !== 'SGD' ? `<div class="li-sub">≈ ${fmtAmt(sgd, 'SGD')}</div>` : ''}
+            </div>
+          </div>`;
+      }).join('')}
+    `).join('');
+  }
+
+  function renderHistoryScreen() {
+    const q = ($('histSearch').value || '').trim().toLowerCase();
+    const ctxF = $('histContextFilter').value;
+    const list = (db?.transactions || []).filter(t => {
+      if (ctxF && t.context !== ctxF) return false;
+      if (!q) return true;
+      return [t.category, t.subCategory, t.fromAccount, t.toAccount, t.note, t.context, t.tag, t.date].join(' ').toLowerCase().includes(q);
+    });
+    $('histCountLbl').textContent = `${list.length} shown`;
+    $('histList').innerHTML = list.length ? list.slice(0, 120).map(t => {
+      const cls = t.type === 'Expense' ? 'amt-exp' : t.type === 'Income' ? 'amt-inc' : 'amt-trf';
+      const sign = t.type === 'Expense' ? '−' : t.type === 'Income' ? '+' : '';
+      const accts = t.type === 'Transfer'
+        ? `${t.fromAccount} → ${t.toAccount}`
+        : (t.fromAccount || t.toAccount);
+      const balTxt = t.type === 'Transfer'
+        ? `Bal: ${t.balFromAfter !== null ? fmtAmt(t.balFromAfter, getAcc(t.fromAccount)?.currency) : '—'} → ${t.balToAfter !== null ? fmtAmt(t.balToAfter, getAcc(t.toAccount)?.currency) : '—'}`
+        : (t.balFromAfter !== null
+            ? `Bal after: ${fmtAmt(t.balFromAfter, getAcc(t.fromAccount)?.currency)}`
+            : (t.balToAfter !== null ? `Bal after: ${fmtAmt(t.balToAfter, getAcc(t.toAccount)?.currency)}` : ''));
+      return `
+        <div class="list-item" style="cursor:pointer;" data-tx-id="${esc(t.id)}">
+          <div class="li-main">
+            <div class="li-title">
+              <span>${esc(t.type === 'Transfer' ? 'Transfer' : (t.subCategory || t.category || t.type).replace(/_/g, ' '))}</span>
+              ${t.context ? `<span class="badge ctx">${esc(t.context)}</span>` : ''}
+              ${t.tag ? `<span class="badge tag">${esc(t.tag)}</span>` : ''}
+              ${t._pending ? `<span class="badge pend">Queued</span>` : ''}
+            </div>
+            <div class="li-sub">${esc(t.date)} ${esc(t.time)} · ${esc(accts)}${t.note ? ` · ${esc(t.note)}` : ''}</div>
+            ${balTxt ? `<div class="li-sub num">${balTxt}${t.currency !== 'SGD' ? ` · FX ${t.fxToSgd} (${fmtAmt(t.sgdAmount, 'SGD')})` : ''}</div>` : ''}
+          </div>
+          <div class="li-right num">
+            <div class="${cls}">${sign}${fmtAmt(t.amount, t.currency)}</div>
+            ${t.toAmount !== null && t.toAmount !== undefined ? `<div class="li-sub">→ ${t.toAmount}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('') : `<div class="muted" style="padding:18px 0;text-align:center;">No transactions yet.</div>`;
+  }
+
+  function renderMilesScreen() {
+    const miles = db?.miles || [];
+    let kfTotal = 0;
+    const rowsHtml = miles.map((m, i) => {
+      const eq = m.op === 'div' ? (m.raw / (m.factor || 1)) : (m.raw * (m.factor || 1));
+      const red = m.program === 'KrisFlyer Base' ? Math.round(eq) : Math.floor(eq / 10000) * 10000;
+      kfTotal += red;
+      return `
+        <div class="list-item">
+          <div class="li-main">
+            <div class="li-title">${esc(m.program)}</div>
+            <div class="li-sub num">Eq: ${Math.round(eq).toLocaleString()} mi · Redeemable: ${red.toLocaleString()} mi</div>
+          </div>
+          <input type="number" inputmode="numeric" class="num" style="width:110px;text-align:right;padding:7px 8px;" data-miles-idx="${i}" value="${m.raw}" />
+        </div>`;
+    }).join('');
+    $('milesTotalBadge').textContent = `${kfTotal.toLocaleString()} KF mi`;
+    $('milesForm').innerHTML = rowsHtml;
+  }
+
+  function renderContextsManager() {
+    const ctxs = (db?.contexts || []).slice().sort((a, b) => {
+      const ord = { Trip: 0, Claim: 1, Property: 2, Other: 3 };
+      const oa = ord[a.type] ?? 3, ob = ord[b.type] ?? 3;
+      if (oa !== ob) return oa - ob;
+      const aa = a.active === false ? 1 : 0, ab = b.active === false ? 1 : 0;
+      if (aa !== ab) return aa - ab;
+      return a.code.localeCompare(b.code);
+    });
+    $('ctxManageList').innerHTML = ctxs.length ? ctxs.map(c => {
+      const isArch = c.active === false;
+      return `
+        <div class="list-item" style="${isArch ? 'opacity:0.6;' : ''}">
+          <div class="li-main">
+            <div class="li-title">
+              <span>${esc(c.label)}</span>
+              <span class="badge ${c.type === 'Trip' ? 'ctx' : ''}">${esc(c.type)}</span>
+              ${isArch ? `<span class="badge">Archived</span>` : ''}
+            </div>
+            <div class="li-sub">Code: <span class="num">${esc(c.code)}</span></div>
+          </div>
+          <div class="row" style="gap:4px;flex-shrink:0;">
+            <button class="btn-secondary" style="padding:5px 8px;font-size:11px;" data-ctx-edit="${esc(c.code)}" title="Edit">✎</button>
+            <button class="btn-secondary" style="padding:5px 8px;font-size:11px;" data-ctx-toggle="${esc(c.code)}" title="${isArch ? 'Restore to Log' : 'Archive completed'}">${isArch ? '↩' : 'Done'}</button>
+            <button class="btn-danger" style="padding:5px 8px;font-size:11px;" data-ctx-del="${esc(c.code)}" title="Delete">✕</button>
+          </div>
+        </div>`;
+    }).join('') : `<div class="muted" style="font-size:12px;padding:6px 0;">No trips or contexts yet.</div>`;
+  }
+
+  function renderAll() {
+    updateHeaderIndicators();
+    if (!db) return;
+    ensureDefaultFormSelections();
+    renderCurrencySelect();
+    renderTripBanner();
+    renderAccountPickers();
+    renderCategoryChips();
+    renderContextSelects();
+    updateFxPanel();
+    if (activeScreen === 'templates') renderTemplates();
+    if (activeScreen === 'accounts') renderAccountsScreen();
+    if (activeScreen === 'history') renderHistoryScreen();
+    if (activeScreen === 'more') { renderMilesScreen(); renderContextsManager(); }
+  }
+
+  // =========================================================================
+  // FORM SUBMISSION & EDITING
+  // =========================================================================
+  function resetFormForNext() {
+    form.editId = null;
+    form.tagManual = false;
+    form.fxManual = false;
+    $('editBanner').classList.add('hidden');
+    $('saveTxBtn').textContent = 'Save Transaction';
+    $('amtInput').value = '';
+    $('toAmtInput').value = '';
+    $('noteInput').value = '';
+    $('dateInput').value = todayStr();
+    $('timeInput').value = nowTimeStr();
+
+    if (tripMode.active) {
+      form.type = 'Expense';
+      form.currency = tripMode.currency;
+      form.category = 'Travel';
+      form.subCategory = 'Food';
+      form.context = tripMode.context;
+    } else {
+      const activeAcc = getAcc(form.type === 'Income' ? form.toAccount : form.fromAccount);
+      form.currency = activeAcc?.currency || 'SGD';
+      form.context = '';
+    }
+    syncTypeButtons();
+    renderAll();
+  }
+
+  function syncTypeButtons() {
+    document.querySelectorAll('#typeSeg button').forEach(b => {
+      b.classList.toggle('active', b.dataset.type === form.type);
+    });
+  }
+
+  async function saveCurrentTx() {
+    if (!db) { toast('Connect Sheet or start Demo Mode first'); return; }
+    const amt = parseFloat($('amtInput').value);
+    if (!amt || amt <= 0) { toast('Enter an amount > 0'); $('amtInput').focus(); return; }
+    if (form.type === 'Transfer' && form.fromAccount === form.toAccount) {
+      toast('Choose two different accounts for Transfer'); return;
+    }
+
+    const curr = form.currency;
+    const fxInput = parseFloat($('fxRateInput').value);
+    const fxRate = curr === 'SGD' ? 1.0 : (fxInput > 0 ? r6(fxInput) : getFx(curr));
+    const toAmtRaw = $('toAmtInput').value.trim();
+    const toAmt = toAmtRaw !== '' && !isNaN(Number(toAmtRaw)) ? r2(Number(toAmtRaw)) : null;
+
+    let sgdAmt = r2(amt * fxRate);
+    let finalFx = fxRate;
+    const fAcc = getAcc(form.fromAccount);
+    if (form.type === 'Expense' && toAmt !== null && fAcc && curr !== fAcc.currency) {
+      sgdAmt = fAcc.currency === 'SGD' ? toAmt : r2(toAmt * getFx(fAcc.currency));
+      finalFx = r6(sgdAmt / amt);
+    }
+
+    const tx = {
+      id: form.editId || uuid(),
+      date: $('dateInput').value || todayStr(),
+      time: $('timeInput').value || nowTimeStr(),
+      type: form.type,
+      category: form.type === 'Transfer' ? '' : form.category,
+      subCategory: form.type === 'Transfer' ? '' : form.subCategory,
+      fromAccount: (form.type === 'Expense' || form.type === 'Transfer') ? form.fromAccount : '',
+      toAccount: (form.type === 'Income' || form.type === 'Transfer') ? form.toAccount : '',
+      amount: r2(amt),
+      currency: curr,
+      fxToSgd: finalFx,
+      sgdAmount: sgdAmt,
+      toAmount: toAmt,
+      balFromAfter: null,
+      balToAfter: null,
+      tag: form.type === 'Transfer' ? '' : form.tag,
+      context: $('contextSelect').value || '',
+      note: $('noteInput').value.trim(),
+      _pending: !cfg.demo
+    };
+
+    const isEdit = Boolean(form.editId);
+    let toastMsg = '';
+    await submitMutation(isEdit ? 'updateTx' : 'addTx', { tx }, () => {
+      if (isEdit) {
+        const idx = db.transactions.findIndex(x => x.id === tx.id);
+        if (idx >= 0) db.transactions[idx] = tx;
+        applyLocalRecalc();
+        toastMsg = 'Transaction updated ✓';
+      } else {
+        const { dFrom, dTo } = computeLocalDeltas(tx);
+        if (tx.fromAccount && getAcc(tx.fromAccount)) {
+          const a = getAcc(tx.fromAccount);
+          a.balance = r2(a.balance + dFrom);
+          tx.balFromAfter = a.balance;
+          toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
+        }
+        if (tx.toAccount && getAcc(tx.toAccount)) {
+          const a = getAcc(tx.toAccount);
+          a.balance = r2(a.balance + dTo);
+          tx.balToAfter = a.balance;
+          if (!toastMsg) toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
+        }
+        db.transactions.unshift(tx);
+        db.transactions.sort((a, b) => (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time));
+      }
+      resetFormForNext();
+    }, toastMsg);
+  }
+
+  function loadTxIntoForm(tx) {
+    form.editId = tx.id;
+    form.type = tx.type === 'Reconcile' ? 'Income' : tx.type;
+    if (tx.fromAccount) form.fromAccount = tx.fromAccount;
+    if (tx.toAccount) form.toAccount = tx.toAccount;
+    form.currency = tx.currency || 'SGD';
+    if (tx.category) form.category = tx.category;
+    if (tx.subCategory) form.subCategory = tx.subCategory;
+    form.tag = tx.tag || '';
+    form.tagManual = true;
+    form.fxManual = tx.currency !== 'SGD';
+    form.context = tx.context || '';
+
+    $('amtInput').value = tx.amount;
+    $('fxRateInput').value = tx.fxToSgd;
+    $('toAmtInput').value = tx.toAmount !== null && tx.toAmount !== undefined ? tx.toAmount : '';
+    $('dateInput').value = tx.date;
+    $('timeInput').value = tx.time;
+    $('noteInput').value = tx.note || '';
+    $('editBanner').classList.remove('hidden');
+    $('saveTxBtn').textContent = 'Update Transaction';
+    syncTypeButtons();
+    switchScreen('log');
+    renderAll();
+  }
+
+  // =========================================================================
+  // MODALS (RECONCILE, TRIP MODE, TX DETAIL)
+  // =========================================================================
+  function openModal(html) {
+    $('modalContent').innerHTML = html;
+    $('modalBackdrop').classList.add('open');
+  }
+  function closeModal() {
+    $('modalBackdrop').classList.remove('open');
+  }
+
+  function openReconcileModal(acctName) {
+    const a = getAcc(acctName);
+    if (!a) return;
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:700;">Verify ${esc(a.name)} <span class="badge">${esc(a.currency)}</span></div>
+        <button class="pill-btn" id="mClose">✕</button>
+      </div>
+      <div class="card" style="background:var(--card-2);margin-bottom:10px;">
+        <div class="row" style="justify-content:space-between;">
+          <span class="muted">App Current Balance</span>
+          <b class="num">${fmtAmt(a.balance, a.currency)}</b>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:4px;">
+          <span class="muted">Opening Balance (Jan 1)</span>
+          <span class="num">${fmtAmt(a.opening, a.currency)}</span>
+        </div>
+      </div>
+      <label class="field-lbl">Actual Bank / Card App Balance (${esc(a.currency)})</label>
+      <input id="recActualInput" class="num" type="number" inputmode="decimal" step="0.01" value="${a.balance}" style="font-size:18px;font-weight:700;margin-bottom:8px;" />
+      <div id="recDiffLbl" class="num" style="font-size:12px;font-weight:600;margin-bottom:12px;">Diff: Matched ✓</div>
+      <div class="grid-2">
+        <button id="recAdjustBtn" class="btn-primary" style="padding:10px;font-size:13px;">Log Reconcile Row</button>
+        <button id="recOpeningBtn" class="btn-secondary" style="padding:10px;font-size:13px;">Set Opening Balance</button>
+      </div>
+      <div class="muted" style="font-size:11px;margin-top:8px;">
+        <b>Log Reconcile Row</b> adjusts the gap without affecting spending/income. Use <b>Set Opening Balance</b> for your Jan 1 starting checkpoint.
+      </div>
+    `);
+    $('mClose').onclick = closeModal;
+    const updDiff = () => {
+      const v = parseFloat($('recActualInput').value);
+      if (isNaN(v)) return;
+      const d = r2(v - a.balance);
+      $('recDiffLbl').textContent = Math.abs(d) < 0.005 ? 'Diff: Matched ✓' : `Diff: ${d > 0 ? '+' : ''}${fmtAmt(d, a.currency)}`;
+      $('recDiffLbl').style.color = Math.abs(d) < 0.005 ? 'var(--ok)' : 'var(--warn)';
+    };
+    $('recActualInput').addEventListener('input', updDiff);
+    updDiff();
+
+    $('recAdjustBtn').onclick = async () => {
+      const actual = parseFloat($('recActualInput').value);
+      if (isNaN(actual)) return;
+      const diff = r2(actual - a.balance);
+      if (Math.abs(diff) < 0.005) { closeModal(); toast('Already matched ✓'); return; }
+      const txId = uuid();
+      const dt = todayStr(), tm = nowTimeStr();
+      closeModal();
+      await submitMutation('reconcile', { account: a.name, actualBalance: actual, mode: 'adjust', txId, date: dt, time: tm }, () => {
+        a.balance = actual;
+        db.transactions.unshift({
+          id: txId, date: dt, time: tm, type: 'Reconcile', category: 'Reconcile', subCategory: 'Balance_Check',
+          fromAccount: '', toAccount: a.name, amount: diff, currency: a.currency, fxToSgd: getFx(a.currency),
+          sgdAmount: r2(diff * getFx(a.currency)), toAmount: null, balFromAfter: null, balToAfter: actual,
+          tag: '', context: '', note: `Verified balance: ${fmtAmt(actual, a.currency)}`, _pending: !cfg.demo
+        });
+      }, `Reconciled ${a.name} → ${fmtAmt(actual, a.currency)}`);
+    };
+
+    $('recOpeningBtn').onclick = async () => {
+      const actual = parseFloat($('recActualInput').value);
+      if (isNaN(actual)) return;
+      closeModal();
+      await submitMutation('reconcile', { account: a.name, actualBalance: actual, mode: 'opening' }, () => {
+        a.opening = actual;
+        applyLocalRecalc();
+      }, `Opening balance set: ${a.name} ${fmtAmt(actual, a.currency)}`);
+    };
+  }
+
+  function openTripModal() {
+    const trips = (db?.contexts || []).filter(c => c.type === 'Trip' && c.active !== false);
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:700;">✈ Trip Mode</div>
+        <button class="pill-btn" id="mClose">✕</button>
+      </div>
+      <div class="muted" style="font-size:12px;margin-bottom:10px;">
+        While enabled, every new expense automatically defaults to your trip's currency, Travel category, #LUX tag, and Context code.
+      </div>
+      ${trips.length ? `
+        <label class="field-lbl">Active Trip</label>
+        <select id="tmCtx" style="margin-bottom:8px;">
+          ${trips.map(t => `<option value="${esc(t.code)}" ${t.code === tripMode.context ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+        </select>
+        <label class="field-lbl">Default Trip Currency</label>
+        <select id="tmCurr" style="margin-bottom:12px;">
+          ${CURRENCIES.map(c => `<option value="${c}" ${c === tripMode.currency ? 'selected' : ''}>${c}</option>`).join('')}
+        </select>
+        <div class="grid-2">
+          <button id="tmEnable" class="btn-primary" style="padding:10px;font-size:13px;">Enable Trip Mode</button>
+          <button id="tmDisable" class="btn-secondary" style="padding:10px;font-size:13px;">Turn Off</button>
+        </div>
+      ` : `<div class="muted" style="font-size:12px;margin-bottom:12px;">No active trips. Add one under <b>More → Manage Trips &amp; Contexts</b>.</div>
+        <button id="tmDisable" class="btn-secondary" style="width:100%;padding:10px;">Close</button>`}
+    `);
+    $('mClose').onclick = closeModal;
+    if ($('tmEnable')) {
+      $('tmEnable').onclick = () => {
+        tripMode = { active: true, context: $('tmCtx').value, currency: $('tmCurr').value };
+        saveJson(LS.TRIP, tripMode);
+        closeModal();
+        switchScreen('log');
+        resetFormForNext();
+        toast(`Trip Mode ON: ${tripMode.context} (${tripMode.currency})`);
+      };
+    }
+    $('tmDisable').onclick = () => {
+      tripMode.active = false;
+      saveJson(LS.TRIP, tripMode);
+      closeModal();
+      resetFormForNext();
+      toast('Trip Mode OFF');
+    };
+  }
+
+  function openEditContextModal(code) {
+    const c = (db?.contexts || []).find(x => x.code === code);
+    if (!c) return;
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:700;">Edit ${esc(c.code)}</div>
+        <button class="pill-btn" id="mClose">✕</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label class="field-lbl">Code</label>
+          <input id="ecCode" type="text" value="${esc(c.code)}" />
+        </div>
+        <div>
+          <label class="field-lbl">Type</label>
+          <select id="ecType">
+            <option value="Trip" ${c.type === 'Trip' ? 'selected' : ''}>Trip</option>
+            <option value="Property" ${c.type === 'Property' ? 'selected' : ''}>Property</option>
+            <option value="Claim" ${c.type === 'Claim' ? 'selected' : ''}>Claim</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label class="field-lbl">Display Label</label>
+        <input id="ecLabel" type="text" value="${esc(c.label)}" />
+      </div>
+      <div class="grid-2">
+        <button id="ecSave" class="btn-primary" style="padding:10px;font-size:13px;">Save Changes</button>
+        <button id="ecCancel" class="btn-secondary" style="padding:10px;font-size:13px;">Cancel</button>
+      </div>
+    `);
+    $('mClose').onclick = closeModal;
+    $('ecCancel').onclick = closeModal;
+    $('ecSave').onclick = async () => {
+      const nextCode = $('ecCode').value.trim();
+      if (!nextCode) { toast('Code cannot be empty'); return; }
+      const updated = {
+        code: nextCode,
+        type: $('ecType').value,
+        label: $('ecLabel').value.trim() || nextCode,
+        active: c.active !== false
+      };
+      closeModal();
+      await submitMutation('updateContext', { oldCode: c.code, context: updated }, () => {
+        const idx = db.contexts.findIndex(x => x.code === c.code);
+        if (idx >= 0) db.contexts[idx] = updated;
+        if (tripMode.active && tripMode.context === c.code) {
+          tripMode.context = updated.code;
+          saveJson(LS.TRIP, tripMode);
+        }
+      }, `Updated ${updated.code} ✓`);
+    };
+  }
+
+  function openTxActionModal(txId) {
+    const tx = (db?.transactions || []).find(t => t.id === txId);
+    if (!tx) return;
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:700;">${esc(tx.type)} · ${fmtAmt(tx.amount, tx.currency)}</div>
+        <button class="pill-btn" id="mClose">✕</button>
+      </div>
+      <div class="card" style="background:var(--card-2);font-size:12px;">
+        <div><b>Date:</b> ${esc(tx.date)} ${esc(tx.time)}</div>
+        <div><b>Category:</b> ${esc(tx.category || '—')} / ${esc(tx.subCategory || '—')}</div>
+        <div><b>Accounts:</b> ${esc(tx.fromAccount || '—')} → ${esc(tx.toAccount || '—')}</div>
+        <div><b>FX / SGD:</b> ${tx.fxToSgd} → ${fmtAmt(tx.sgdAmount, 'SGD')}</div>
+        <div><b>Tag / Context:</b> ${esc(tx.tag || '—')} · ${esc(tx.context || 'Daily')}</div>
+        <div><b>Note:</b> ${esc(tx.note || '—')}</div>
+      </div>
+      <div class="grid-2">
+        <button id="mEditTx" class="btn-primary" style="padding:10px;font-size:13px;">Edit / Adjust FX</button>
+        <button id="mDelTx" class="btn-danger" style="padding:10px;font-size:13px;">Delete</button>
+      </div>
+    `);
+    $('mClose').onclick = closeModal;
+    $('mEditTx').onclick = () => { closeModal(); loadTxIntoForm(tx); };
+    $('mDelTx').onclick = async () => {
+      closeModal();
+      await submitMutation('deleteTx', { txId: tx.id }, () => {
+        db.transactions = db.transactions.filter(x => x.id !== tx.id);
+        applyLocalRecalc();
+      }, 'Transaction deleted');
+    };
+  }
+
+  // =========================================================================
+  // NAVIGATION & EVENT WIRING
+  // =========================================================================
+  function switchScreen(name) {
+    activeScreen = name;
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'scr-' + name));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.scr === name));
+    renderAll();
+  }
+
+  function wireEvents() {
+    // Bottom nav
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchScreen(b.dataset.scr)));
+
+    // Header actions
+    $('themeBtn').addEventListener('click', () => {
+      const isLight = document.documentElement.classList.toggle('light');
+      saveJson(LS.THEME, isLight ? 'light' : 'dark');
+    });
+    $('syncBtn').addEventListener('click', () => syncBootstrap(false));
+    $('queueBtn').addEventListener('click', () => flushQueue());
+    $('tripModeBtn').addEventListener('click', openTripModal);
+    $('clearTripBtn').addEventListener('click', () => {
+      tripMode.active = false;
+      saveJson(LS.TRIP, tripMode);
+      resetFormForNext();
+      toast('Trip Mode OFF');
+    });
+    $('goSettingsBtn').addEventListener('click', () => switchScreen('more'));
+    $('startDemoBtn').addEventListener('click', () => {
+      cfg.demo = true;
+      saveJson(LS.CFG, cfg);
+      db = makeDemoData();
+      saveJson(LS.DATA, db);
+      resetFormForNext();
+      toast('Demo Mode started — test away!');
+    });
+
+    // Modal backdrop close
+    $('modalBackdrop').addEventListener('click', e => { if (e.target === $('modalBackdrop')) closeModal(); });
+
+    // Type segmented control
+    document.querySelectorAll('#typeSeg button').forEach(b => b.addEventListener('click', () => {
+      form.type = b.dataset.type;
+      form.tagManual = false;
+      form.fxManual = false;
+      syncTypeButtons();
+      const acc = getAcc(form.type === 'Income' ? form.toAccount : form.fromAccount);
+      if (acc && !tripMode.active) form.currency = acc.currency;
+      renderAll();
+    }));
+
+    // Amount, Currency & FX inputs
+    $('amtInput').addEventListener('input', () => {
+      updateFxPanel();
+      if (!form.tagManual) { form.tag = suggestTag(); renderCategoryChips(); }
+    });
+    $('currSelect').addEventListener('change', e => {
+      form.currency = e.target.value;
+      form.fxManual = false;
+      updateFxPanel();
+    });
+    $('fxRateInput').addEventListener('input', () => { form.fxManual = true; updateFxPanel(); });
+    $('fxResetBtn').addEventListener('click', () => { form.fxManual = false; $('toAmtInput').value = ''; updateFxPanel(); });
+
+    // Account pinned chips & dropdowns
+    const handleAcctPick = (which, name) => {
+      if (which === 'from') {
+        form.fromAccount = name;
+        const a = getAcc(name);
+        if (a && !tripMode.active && form.type !== 'Income') { form.currency = a.currency; form.fxManual = false; }
+      } else {
+        form.toAccount = name;
+        const a = getAcc(name);
+        if (a && form.type === 'Income') { form.currency = a.currency; form.fxManual = false; }
+      }
+      renderAccountPickers();
+      renderCurrencySelect();
+      updateFxPanel();
+    };
+    $('fromPinnedStrip').addEventListener('click', e => {
+      const b = e.target.closest('.acct-chip'); if (b) handleAcctPick('from', b.dataset.acct);
+    });
+    $('toPinnedStrip').addEventListener('click', e => {
+      const b = e.target.closest('.acct-chip'); if (b) handleAcctPick('to', b.dataset.acct);
+    });
+    $('fromAcctSelect').addEventListener('change', e => handleAcctPick('from', e.target.value));
+    $('toAcctSelect').addEventListener('change', e => handleAcctPick('to', e.target.value));
+    $('swapAcctBtn').addEventListener('click', () => {
+      const tmp = form.fromAccount; form.fromAccount = form.toAccount; form.toAccount = tmp;
+      const a = getAcc(form.fromAccount); if (a) form.currency = a.currency;
+      renderAccountPickers(); renderCurrencySelect(); updateFxPanel();
+    });
+
+    // Category, Sub-Category, Tag, Context
+    $('catChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-cat]'); if (!b) return;
+      form.category = b.dataset.cat;
+      form.subCategory = CATEGORIES[form.type][form.category][0];
+      form.tagManual = false;
+      renderCategoryChips();
+    });
+    $('subChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-sub]'); if (!b) return;
+      form.subCategory = b.dataset.sub;
+      form.tagManual = false;
+      renderCategoryChips();
+    });
+    $('tagChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-tag]'); if (!b) return;
+      form.tag = b.dataset.tag;
+      form.tagManual = true;
+      renderCategoryChips();
+    });
+    $('contextSelect').addEventListener('change', e => {
+      form.context = e.target.value;
+      form.tagManual = false;
+      renderCategoryChips();
+    });
+
+    $('saveTxBtn').addEventListener('click', saveCurrentTx);
+    $('cancelEditBtn').addEventListener('click', resetFormForNext);
+
+    // Templates
+    $('tplSearch').addEventListener('input', renderTemplates);
+    $('tplList').addEventListener('click', async e => {
+      const items = $('tplList')._items || [];
+      const fillBtn = e.target.closest('[data-tpl-fill]');
+      const goBtn = e.target.closest('[data-tpl-go]');
+      const tpl = items[Number((fillBtn || goBtn)?.dataset.tplFill ?? goBtn?.dataset.tplGo)];
+      if (!tpl) return;
+      if (fillBtn) {
+        form.editId = null;
+        form.type = tpl.type;
+        if (tpl.fromAccount) form.fromAccount = tpl.fromAccount;
+        if (tpl.toAccount) form.toAccount = tpl.toAccount;
+        form.currency = tpl.currency || 'SGD';
+        if (tpl.category) form.category = tpl.category;
+        if (tpl.subCategory) form.subCategory = tpl.subCategory;
+        form.tag = tpl.tag || '';
+        form.tagManual = Boolean(tpl.tag);
+        form.context = tpl.context || '';
+        $('amtInput').value = tpl.amount > 0 ? tpl.amount : '';
+        $('noteInput').value = tpl.note || '';
+        $('dateInput').value = todayStr();
+        $('timeInput').value = nowTimeStr();
+        syncTypeButtons();
+        switchScreen('log');
+        if (!tpl.amount) $('amtInput').focus();
+      } else if (goBtn) {
+        const fxRate = getFx(tpl.currency || 'SGD');
+        const tx = {
+          id: uuid(), date: todayStr(), time: nowTimeStr(), type: tpl.type,
+          category: tpl.category || '', subCategory: tpl.subCategory || '',
+          fromAccount: tpl.fromAccount || '', toAccount: tpl.toAccount || '',
+          amount: r2(tpl.amount), currency: tpl.currency || 'SGD',
+          fxToSgd: fxRate, sgdAmount: r2(tpl.amount * fxRate), toAmount: null,
+          balFromAfter: null, balToAfter: null, tag: tpl.tag || '', context: tpl.context || '',
+          note: tpl.note || tpl.name, _pending: !cfg.demo
+        };
+        await submitMutation('addTx', { tx }, () => {
+          const { dFrom, dTo } = computeLocalDeltas(tx);
+          if (tx.fromAccount && getAcc(tx.fromAccount)) {
+            const a = getAcc(tx.fromAccount); a.balance = r2(a.balance + dFrom); tx.balFromAfter = a.balance;
+          }
+          if (tx.toAccount && getAcc(tx.toAccount)) {
+            const a = getAcc(tx.toAccount); a.balance = r2(a.balance + dTo); tx.balToAfter = a.balance;
+          }
+          db.transactions.unshift(tx);
+        }, `Logged: ${tpl.name} ✓`);
+      }
+    });
+
+    // Accounts & Reconcile
+    $('accSearch').addEventListener('input', renderAccountsScreen);
+    $('accList').addEventListener('click', e => {
+      const row = e.target.closest('[data-reconcile]');
+      if (row) openReconcileModal(row.dataset.reconcile);
+    });
+
+    // History
+    $('histSearch').addEventListener('input', renderHistoryScreen);
+    $('histContextFilter').addEventListener('change', renderHistoryScreen);
+    $('histList').addEventListener('click', e => {
+      const row = e.target.closest('[data-tx-id]');
+      if (row) openTxActionModal(row.dataset.txId);
+    });
+
+    // Miles
+    $('saveMilesBtn').addEventListener('click', async () => {
+      if (!db?.miles) return;
+      const updated = db.miles.map((m, i) => {
+        const inp = document.querySelector(`[data-miles-idx="${i}"]`);
+        return { ...m, raw: Number(inp?.value) || 0 };
+      });
+      await submitMutation('updateMiles', { miles: updated }, () => {
+        db.miles = updated;
+      }, 'Miles Vault updated ✓');
+    });
+
+    // Add / Manage Trips & Contexts
+    $('addCtxBtn').addEventListener('click', async () => {
+      const code = $('newCtxCode').value.trim();
+      if (!code) { toast('Enter a code (e.g. 27JP)'); return; }
+      const ctx = { code, type: $('newCtxType').value, label: $('newCtxLabel').value.trim() || code, active: true };
+      $('newCtxCode').value = ''; $('newCtxLabel').value = '';
+      await submitMutation('addContext', { context: ctx }, () => {
+        const idx = db.contexts.findIndex(c => c.code.toLowerCase() === code.toLowerCase());
+        if (idx >= 0) db.contexts[idx] = ctx;
+        else db.contexts.push(ctx);
+      }, `Added ${code} ✓`);
+    });
+
+    $('ctxManageList').addEventListener('click', async e => {
+      const editBtn = e.target.closest('[data-ctx-edit]');
+      if (editBtn) { openEditContextModal(editBtn.dataset.ctxEdit); return; }
+
+      const toggleBtn = e.target.closest('[data-ctx-toggle]');
+      if (toggleBtn) {
+        const code = toggleBtn.dataset.ctxToggle;
+        const c = (db?.contexts || []).find(x => x.code === code);
+        if (!c) return;
+        const nextActive = c.active === false;
+        const updated = { ...c, active: nextActive };
+        await submitMutation('updateContext', { oldCode: c.code, context: updated }, () => {
+          c.active = nextActive;
+          if (!nextActive && tripMode.active && tripMode.context === c.code) {
+            tripMode.active = false; saveJson(LS.TRIP, tripMode);
+          }
+          if (!nextActive && form.context === c.code) form.context = '';
+        }, nextActive ? `Restored ${c.code} to Log ✓` : `Archived ${c.code} (hidden from Log) ✓`);
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-ctx-del]');
+      if (delBtn) {
+        const code = delBtn.dataset.ctxDel;
+        await submitMutation('deleteContext', { code }, () => {
+          db.contexts = db.contexts.filter(x => x.code !== code);
+          if (tripMode.active && tripMode.context === code) {
+            tripMode.active = false; saveJson(LS.TRIP, tripMode);
+          }
+          if (form.context === code) form.context = '';
+        }, `Deleted ${code} from list`);
+      }
+    });
+
+    // Connection Settings
+    $('cfgUrlInput').value = cfg.url || '';
+    $('cfgKeyInput').value = cfg.key || '';
+    $('saveCfgBtn').addEventListener('click', async () => {
+      cfg.url = $('cfgUrlInput').value.trim();
+      cfg.key = $('cfgKeyInput').value.trim();
+      cfg.demo = false;
+      saveJson(LS.CFG, cfg);
+      await syncBootstrap(false);
+    });
+    $('toggleDemoBtn').addEventListener('click', () => {
+      cfg.demo = !cfg.demo;
+      saveJson(LS.CFG, cfg);
+      if (cfg.demo) {
+        db = makeDemoData();
+        saveJson(LS.DATA, db);
+        resetFormForNext();
+        toast('Switched to Demo Mode');
+      } else {
+        syncBootstrap(false);
+      }
+    });
+    $('recalcBtn').addEventListener('click', async () => {
+      if (cfg.demo) { applyLocalRecalc(); saveJson(LS.DATA, db); renderAll(); toast('Recalculated local balances ✓'); return; }
+      if (!cfg.url || !cfg.key) { toast('Connect Sheet first'); return; }
+      toast('Recalculating Sheet balances…');
+      try {
+        const res = await apiPost({ action: 'recalc' });
+        if (res.accounts) db.accounts = res.accounts;
+        await syncBootstrap(true);
+        toast('All Sheet balances recalculated ✓');
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+    $('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ db, queue }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `antigravity_ledger_backup_${todayStr()}.json`;
+      a.click();
+    });
+
+    window.addEventListener('online', () => { updateHeaderIndicators(); flushQueue(); });
+    window.addEventListener('offline', updateHeaderIndicators);
+  }
+
+  // =========================================================================
+  // BOOT
+  // =========================================================================
+  function init() {
+    const savedTheme = loadJson(LS.THEME, null);
+    if (savedTheme === 'light' || (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches)) {
+      document.documentElement.classList.add('light');
+    }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    $('dateInput').value = todayStr();
+    $('timeInput').value = nowTimeStr();
+    wireEvents();
+
+    if (db) {
+      ensureDefaultFormSelections();
+      const a = getAcc(form.fromAccount);
+      if (a) form.currency = tripMode.active ? tripMode.currency : a.currency;
+      renderAll();
+      // Silent background sync on open (0ms UI block!)
+      if (!cfg.demo && cfg.url && cfg.key) syncBootstrap(true);
+    } else {
+      updateHeaderIndicators();
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
