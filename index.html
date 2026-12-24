@@ -121,6 +121,28 @@
     .seg button.active.exp { background: var(--err-soft); color: var(--err); }
     .seg button.active.inc { background: var(--ok-soft); color: var(--ok); }
     .seg button.active.trf { background: var(--accent-soft); color: var(--accent); }
+    .seg-2 { grid-template-columns: repeat(2, 1fr); }
+    .seg button.active.neu { background: var(--accent-soft); color: var(--accent); }
+
+    /* Summary KPIs & Breakdown Bars */
+    .kpi-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .kpi-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 8px; text-align: center;
+    }
+    .kpi-box .kl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .kpi-box .kv { font-size: 14px; font-weight: 700; margin-top: 3px; white-space: nowrap; }
+    .kpi-box .ks { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .sum-row { padding: 7px 0; cursor: pointer; }
+    .sum-row:hover { opacity: 0.92; }
+    .sum-row-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; }
+    .sum-bar { height: 6px; border-radius: 3px; background: var(--card-2); overflow: hidden; }
+    .sum-fill { height: 100%; border-radius: 3px; }
+    .yr-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 96px; padding-top: 8px; }
+    .yr-col { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; height: 100%; justify-content: flex-end; }
+    .yr-bars { display: flex; gap: 2px; align-items: flex-end; width: 100%; justify-content: center; flex: 1; }
+    .yr-b { width: 42%; border-radius: 2px 2px 0 0; min-height: 2px; }
+    .yr-lbl { font-size: 9px; color: var(--muted); font-weight: 600; }
 
     /* Amount Hero */
     .amt-wrap { display: flex; gap: 8px; align-items: stretch; }
@@ -436,18 +458,76 @@
       </div>
     </section>
 
-    <!-- ==================== SCREEN 4: HISTORY ==================== -->
+    <!-- ==================== SCREEN 4: HISTORY & SUMMARY ==================== -->
     <section id="scr-history" class="screen">
-      <div class="card">
-        <div class="card-title">
-          <span>Recent Transactions</span>
-          <span id="histCountLbl">0 shown</span>
+      <div class="seg seg-2" id="histModeSeg">
+        <button data-hmode="list" class="active neu">Transactions</button>
+        <button data-hmode="summary" class="neu">Summary</button>
+      </div>
+
+      <div id="histListView">
+        <div class="card">
+          <div class="card-title">
+            <span>Recent Transactions</span>
+            <span id="histCountLbl">0 shown</span>
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <input id="histSearch" type="search" placeholder="Search note / cat / acct..." />
+            <select id="histContextFilter"></select>
+          </div>
+          <div id="histList"></div>
         </div>
-        <div class="grid-2" style="margin-bottom:8px;">
-          <input id="histSearch" type="search" placeholder="Search note / cat / acct..." />
-          <select id="histContextFilter"></select>
+      </div>
+
+      <div id="histSummaryView" class="hidden">
+        <div class="card" style="padding:10px 12px;">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <div class="row" style="gap:4px;" id="sumGranWrap">
+              <button data-gran="month" class="pill-btn active">Monthly</button>
+              <button data-gran="year" class="pill-btn">Yearly</button>
+            </div>
+            <span class="muted" style="font-size:11px;">All values in SGD</span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button id="sumPrevBtn" class="btn-secondary" style="padding:8px 12px;" aria-label="Previous period">◀</button>
+            <select id="sumPeriodSelect" style="flex:1;font-weight:600;text-align:center;"></select>
+            <button id="sumNextBtn" class="btn-secondary" style="padding:8px 12px;" aria-label="Next period">▶</button>
+          </div>
         </div>
-        <div id="histList"></div>
+
+        <div class="kpi-grid-3" id="sumKpis"></div>
+
+        <div id="sumYearTrendCard" class="card hidden">
+          <div class="card-title">
+            <span>Monthly Income vs Expense</span>
+            <span class="muted" style="text-transform:none;letter-spacing:0;">Tap a month to drill in</span>
+          </div>
+          <div id="sumYearTrend" class="yr-chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Expense by Lifestyle Tier</span>
+            <span class="muted" style="text-transform:none;letter-spacing:0;">Tap to filter</span>
+          </div>
+          <div id="sumTiers"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Expense by Category</span>
+            <span class="muted" style="text-transform:none;letter-spacing:0;">Tap to filter</span>
+          </div>
+          <div id="sumExpCats"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Income Breakdown</span>
+            <span id="sumIncTotalLbl" class="num" style="color:var(--ok);"></span>
+          </div>
+          <div id="sumIncCats"></div>
+        </div>
       </div>
     </section>
 
@@ -845,6 +925,8 @@
         queue.shift();
         saveJson(LS.QUEUE, queue);
         if (res.accounts) db.accounts = res.accounts;
+        if (res.summary) db.summary = res.summary;
+        if (res.totalTxCount !== undefined) db.totalTxCount = res.totalTxCount;
         if (res.tx) {
           const i = db.transactions.findIndex(x => x.id === res.tx.id);
           if (i >= 0) db.transactions[i] = { ...res.tx, _pending: false };
@@ -972,6 +1054,8 @@
     try {
       const res = await apiPost(qItem.payload);
       if (res.accounts) db.accounts = res.accounts;
+      if (res.summary) db.summary = res.summary;
+      if (res.totalTxCount !== undefined) db.totalTxCount = res.totalTxCount;
       if (res.tx) {
         const idx = db.transactions.findIndex(x => x.id === res.tx.id);
         if (idx >= 0) db.transactions[idx] = { ...res.tx, _pending: false };
@@ -1246,13 +1330,229 @@
     `).join('');
   }
 
+  const histState = {
+    mode: 'list',      // 'list' | 'summary'
+    gran: 'month',     // 'month' | 'year'
+    period: ''         // 'YYYY-MM' or 'YYYY'
+  };
+
+  const TIER_ORDER = ['#CORE', '#PASSIVE', '#OPTI', '#LUX', '#ACTIVE'];
+  const TIER_COLS = { '#CORE': '#38bdf8', '#PASSIVE': '#10b981', '#OPTI': '#a78bfa', '#LUX': '#f59e0b', '#ACTIVE': '#f43f5e' };
+  const EXP_CAT_ORDER = ['Housing', 'Food', 'Lifestyle', 'Health', 'Property', 'Travel', 'Tax_Fees', 'Transport', 'Gift'];
+  const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function buildLocalSummary(txs) {
+    const monthly = {};
+    (txs || []).forEach(t => {
+      if (t.type !== 'Expense' && t.type !== 'Income') return;
+      const ym = String(t.date || '').slice(0, 7);
+      if (ym.length !== 7) return;
+      if (!monthly[ym]) monthly[ym] = { inc: 0, exp: 0, incCat: {}, expCat: {}, expTag: {} };
+      const m = monthly[ym];
+      const sgd = Number(t.sgdAmount) || 0;
+      if (t.type === 'Income') {
+        m.inc = r2(m.inc + sgd);
+        const c = t.category || 'Other';
+        m.incCat[c] = r2((m.incCat[c] || 0) + sgd);
+      } else {
+        m.exp = r2(m.exp + sgd);
+        const c = t.category || 'Other';
+        m.expCat[c] = r2((m.expCat[c] || 0) + sgd);
+        const tg = t.tag || '#CORE';
+        m.expTag[tg] = r2((m.expTag[tg] || 0) + sgd);
+      }
+    });
+    return monthly;
+  }
+
+  function getEffectiveMonthlySummary() {
+    const txs = db?.transactions || [];
+    const hasFullServerSummary = db?.summary && db?.totalTxCount > txs.length;
+    if (!hasFullServerSummary) return buildLocalSummary(txs);
+
+    // Clone server summary and overlay any pending offline-queued addTx rows
+    const out = JSON.parse(JSON.stringify(db.summary));
+    txs.filter(t => t._pending && (t.type === 'Expense' || t.type === 'Income')).forEach(t => {
+      const ym = String(t.date || '').slice(0, 7);
+      if (ym.length !== 7) return;
+      if (!out[ym]) out[ym] = { inc: 0, exp: 0, incCat: {}, expCat: {}, expTag: {} };
+      const m = out[ym];
+      const sgd = Number(t.sgdAmount) || 0;
+      if (t.type === 'Income') {
+        m.inc = r2(m.inc + sgd);
+        m.incCat[t.category || 'Other'] = r2((m.incCat[t.category || 'Other'] || 0) + sgd);
+      } else {
+        m.exp = r2(m.exp + sgd);
+        m.expCat[t.category || 'Other'] = r2((m.expCat[t.category || 'Other'] || 0) + sgd);
+        m.expTag[t.tag || '#CORE'] = r2((m.expTag[t.tag || '#CORE'] || 0) + sgd);
+      }
+    });
+    return out;
+  }
+
+  function fmtYmLabel(ym) {
+    const [y, m] = ym.split('-');
+    return `${MONTH_NAMES[Number(m) - 1] || m} ${y}`;
+  }
+
+  function renderSummaryView() {
+    const monthly = getEffectiveMonthlySummary();
+    const curYm = todayStr().slice(0, 7);
+    const curYr = curYm.slice(0, 4);
+    const allYms = Array.from(new Set([...Object.keys(monthly), curYm])).sort().reverse();
+    const allYrs = Array.from(new Set([...allYms.map(x => x.slice(0, 4)), curYr])).sort().reverse();
+
+    const periods = histState.gran === 'month' ? allYms : allYrs;
+    if (!histState.period || !periods.includes(histState.period)) {
+      histState.period = periods[0];
+    }
+
+    document.querySelectorAll('#sumGranWrap button').forEach(b => {
+      b.classList.toggle('active', b.dataset.gran === histState.gran);
+    });
+    $('sumPeriodSelect').innerHTML = periods.map(p =>
+      `<option value="${p}">${histState.gran === 'month' ? fmtYmLabel(p) : `${p} Full Year`}</option>`
+    ).join('');
+    $('sumPeriodSelect').value = histState.period;
+
+    const pIdx = periods.indexOf(histState.period);
+    $('sumPrevBtn').disabled = pIdx >= periods.length - 1;
+    $('sumNextBtn').disabled = pIdx <= 0;
+    $('sumPrevBtn').style.opacity = $('sumPrevBtn').disabled ? '0.4' : '1';
+    $('sumNextBtn').style.opacity = $('sumNextBtn').disabled ? '0.4' : '1';
+
+    // Aggregate selected month or full year
+    const agg = { inc: 0, exp: 0, incCat: {}, expCat: {}, expTag: {} };
+    const matchedYms = histState.gran === 'month'
+      ? [histState.period]
+      : allYms.filter(ym => ym.startsWith(histState.period + '-'));
+
+    matchedYms.forEach(ym => {
+      const m = monthly[ym];
+      if (!m) return;
+      agg.inc = r2(agg.inc + (m.inc || 0));
+      agg.exp = r2(agg.exp + (m.exp || 0));
+      Object.entries(m.incCat || {}).forEach(([k, v]) => { agg.incCat[k] = r2((agg.incCat[k] || 0) + v); });
+      Object.entries(m.expCat || {}).forEach(([k, v]) => { agg.expCat[k] = r2((agg.expCat[k] || 0) + v); });
+      Object.entries(m.expTag || {}).forEach(([k, v]) => { agg.expTag[k] = r2((agg.expTag[k] || 0) + v); });
+    });
+
+    const net = r2(agg.inc - agg.exp);
+    const savPct = agg.inc > 0 ? ((net / agg.inc) * 100) : null;
+    $('sumKpis').innerHTML = `
+      <div class="kpi-box">
+        <div class="kl">Income</div>
+        <div class="kv num" style="color:var(--ok);">${fmtAmt(agg.inc, 'SGD')}</div>
+        <div class="ks">${histState.gran === 'year' ? `${matchedYms.filter(ym => monthly[ym]).length} mo` : fmtYmLabel(histState.period)}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kl">Expense</div>
+        <div class="kv num" style="color:var(--err);">${fmtAmt(agg.exp, 'SGD')}</div>
+        <div class="ks">${histState.gran === 'year' && matchedYms.filter(ym => monthly[ym]).length > 0 ? `${fmtAmt(agg.exp / Math.max(1, matchedYms.filter(ym => monthly[ym]).length), 'SGD')}/mo` : 'SGD equiv'}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kl">Net Saved</div>
+        <div class="kv num" style="color:${net >= 0 ? 'var(--accent)' : 'var(--err)'};">${net >= 0 ? '+' : ''}${fmtAmt(net, 'SGD')}</div>
+        <div class="ks num">${savPct !== null ? `${savPct.toFixed(0)}% rate` : '—'}</div>
+      </div>
+    `;
+
+    // Yearly 12-Month Trend Strip
+    const trendCard = $('sumYearTrendCard');
+    if (histState.gran === 'year') {
+      trendCard.classList.remove('hidden');
+      const yr = histState.period;
+      const mVals = MONTH_NAMES.map((lbl, idx) => {
+        const ym = `${yr}-${String(idx + 1).padStart(2, '0')}`;
+        const m = monthly[ym] || { inc: 0, exp: 0 };
+        return { ym, lbl, inc: m.inc || 0, exp: m.exp || 0 };
+      });
+      const maxV = Math.max(1, ...mVals.map(x => Math.max(x.inc, x.exp)));
+      $('sumYearTrend').innerHTML = mVals.map(x => `
+        <div class="yr-col" data-drill-ym="${x.ym}" title="${x.lbl}: Inc ${fmtAmt(x.inc)} · Exp ${fmtAmt(x.exp)}">
+          <div class="yr-bars">
+            <div class="yr-b" style="height:${Math.max(2, (x.inc / maxV) * 100)}%;background:var(--ok);opacity:${x.inc > 0 ? 0.9 : 0.18};"></div>
+            <div class="yr-b" style="height:${Math.max(2, (x.exp / maxV) * 100)}%;background:var(--err);opacity:${x.exp > 0 ? 0.9 : 0.18};"></div>
+          </div>
+          <div class="yr-lbl">${x.lbl[0]}</div>
+        </div>
+      `).join('');
+    } else {
+      trendCard.classList.add('hidden');
+    }
+
+    // Lifestyle Tiers (CORE -> PASSIVE -> OPTI -> LUX -> ACTIVE)
+    const tierRows = TIER_ORDER
+      .map(tg => ({ key: tg, val: agg.expTag[tg] || 0 }))
+      .filter(x => x.val > 0);
+    $('sumTiers').innerHTML = tierRows.length ? tierRows.map(x => {
+      const pct = agg.exp > 0 ? (x.val / agg.exp) * 100 : 0;
+      const col = TIER_COLS[x.key] || 'var(--accent)';
+      return `
+        <div class="sum-row" data-drill-q="${histState.period} ${esc(x.key)}">
+          <div class="sum-row-top">
+            <span style="font-weight:600;display:inline-flex;align-items:center;gap:6px;">
+              <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block;"></span>
+              ${esc(x.key)}
+            </span>
+            <span class="num"><b>${fmtAmt(x.val, 'SGD')}</b> <span class="muted">(${pct.toFixed(0)}%)</span></span>
+          </div>
+          <div class="sum-bar"><div class="sum-fill" style="width:${pct}%;background:${col};"></div></div>
+        </div>`;
+    }).join('') : `<div class="muted" style="font-size:12px;padding:8px 0;text-align:center;">No expenses recorded in this period.</div>`;
+
+    // Expense Categories (ordered: Housing, Food, Lifestyle, Health, Property, Travel, Tax_Fees, Transport, Gift, + any extras)
+    const extraCats = Object.keys(agg.expCat).filter(c => !EXP_CAT_ORDER.includes(c));
+    const catRows = [...EXP_CAT_ORDER, ...extraCats]
+      .map(c => ({ key: c, val: agg.expCat[c] || 0 }))
+      .filter(x => x.val > 0);
+    $('sumExpCats').innerHTML = catRows.length ? catRows.map(x => {
+      const pct = agg.exp > 0 ? (x.val / agg.exp) * 100 : 0;
+      return `
+        <div class="sum-row" data-drill-q="${histState.period} ${esc(x.key)}">
+          <div class="sum-row-top">
+            <span style="font-weight:600;">${esc(x.key.replace('_', ' & '))}</span>
+            <span class="num"><b>${fmtAmt(x.val, 'SGD')}</b> <span class="muted">(${pct.toFixed(0)}%)</span></span>
+          </div>
+          <div class="sum-bar"><div class="sum-fill" style="width:${pct}%;background:var(--accent);"></div></div>
+        </div>`;
+    }).join('') : `<div class="muted" style="font-size:12px;padding:8px 0;text-align:center;">No expenses recorded in this period.</div>`;
+
+    // Income Breakdown
+    $('sumIncTotalLbl').textContent = fmtAmt(agg.inc, 'SGD');
+    const incKeys = ['Active_Income', 'Passive_Income', 'One_Off_Income', ...Object.keys(agg.incCat).filter(k => !['Active_Income', 'Passive_Income', 'One_Off_Income'].includes(k))];
+    const incRows = incKeys.map(k => ({ key: k, val: agg.incCat[k] || 0 })).filter(x => x.val > 0);
+    $('sumIncCats').innerHTML = incRows.length ? incRows.map(x => {
+      const pct = agg.inc > 0 ? (x.val / agg.inc) * 100 : 0;
+      return `
+        <div class="sum-row" data-drill-q="${histState.period} ${esc(x.key)}">
+          <div class="sum-row-top">
+            <span style="font-weight:600;">${esc(x.key.replace(/_/g, ' '))}</span>
+            <span class="num"><b>${fmtAmt(x.val, 'SGD')}</b> <span class="muted">(${pct.toFixed(0)}%)</span></span>
+          </div>
+          <div class="sum-bar"><div class="sum-fill" style="width:${pct}%;background:var(--ok);"></div></div>
+        </div>`;
+    }).join('') : `<div class="muted" style="font-size:12px;padding:8px 0;text-align:center;">No income recorded in this period.</div>`;
+  }
+
   function renderHistoryScreen() {
-    const q = ($('histSearch').value || '').trim().toLowerCase();
+    document.querySelectorAll('#histModeSeg button').forEach(b => {
+      b.classList.toggle('active', b.dataset.hmode === histState.mode);
+    });
+    $('histListView').classList.toggle('hidden', histState.mode !== 'list');
+    $('histSummaryView').classList.toggle('hidden', histState.mode !== 'summary');
+    if (histState.mode === 'summary') {
+      renderSummaryView();
+      return;
+    }
+
+    const tokens = ($('histSearch').value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     const ctxF = $('histContextFilter').value;
     const list = (db?.transactions || []).filter(t => {
       if (ctxF && t.context !== ctxF) return false;
-      if (!q) return true;
-      return [t.category, t.subCategory, t.fromAccount, t.toAccount, t.note, t.context, t.tag, t.date].join(' ').toLowerCase().includes(q);
+      if (!tokens.length) return true;
+      const hay = [t.category, t.subCategory, t.fromAccount, t.toAccount, t.note, t.context, t.tag, t.date, t.type].join(' ').toLowerCase();
+      return tokens.every(tok => hay.includes(tok));
     });
     $('histCountLbl').textContent = `${list.length} shown`;
     $('histList').innerHTML = list.length ? list.slice(0, 120).map(t => {
@@ -1880,7 +2180,47 @@
       if (row) openReconcileModal(row.dataset.reconcile);
     });
 
-    // History
+    // History & Summary
+    document.querySelectorAll('#histModeSeg button').forEach(b => b.addEventListener('click', () => {
+      histState.mode = b.dataset.hmode;
+      renderHistoryScreen();
+    }));
+    document.querySelectorAll('#sumGranWrap button').forEach(b => b.addEventListener('click', () => {
+      histState.gran = b.dataset.gran;
+      histState.period = '';
+      renderSummaryView();
+    }));
+    $('sumPeriodSelect').addEventListener('change', e => {
+      histState.period = e.target.value;
+      renderSummaryView();
+    });
+    const stepPeriod = dir => {
+      const sel = $('sumPeriodSelect');
+      const nextIdx = sel.selectedIndex + dir;
+      if (nextIdx >= 0 && nextIdx < sel.options.length) {
+        histState.period = sel.options[nextIdx].value;
+        renderSummaryView();
+      }
+    };
+    $('sumPrevBtn').addEventListener('click', () => stepPeriod(1));  // options are newest-first
+    $('sumNextBtn').addEventListener('click', () => stepPeriod(-1));
+    $('histSummaryView').addEventListener('click', e => {
+      const mCol = e.target.closest('[data-drill-ym]');
+      if (mCol) {
+        histState.gran = 'month';
+        histState.period = mCol.dataset.drillYm;
+        renderSummaryView();
+        return;
+      }
+      const row = e.target.closest('[data-drill-q]');
+      if (row) {
+        $('histSearch').value = row.dataset.drillQ;
+        $('histContextFilter').value = '';
+        histState.mode = 'list';
+        renderHistoryScreen();
+      }
+    });
+
     $('histSearch').addEventListener('input', renderHistoryScreen);
     $('histContextFilter').addEventListener('change', renderHistoryScreen);
     $('histList').addEventListener('click', e => {
