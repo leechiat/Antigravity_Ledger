@@ -125,6 +125,7 @@
     .seg button.active.neu { background: var(--accent-soft); color: var(--accent); }
 
     /* Summary KPIs & Breakdown Bars */
+    .kpi-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 8px; }
     .kpi-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .kpi-box {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
@@ -133,6 +134,13 @@
     .kpi-box .kl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
     .kpi-box .kv { font-size: 14px; font-weight: 700; margin-top: 3px; white-space: nowrap; }
     .kpi-box .ks { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .grp-hdr {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      margin: 12px 0 4px; padding-bottom: 3px; border-bottom: 1px dashed var(--border);
+      font-size: 11px; font-weight: 700;
+    }
+    .grp-hdr .gh-name { color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+    .grp-hdr .gh-sum { font-size: 11px; font-weight: 700; white-space: nowrap; }
     .sum-row { padding: 7px 0; cursor: pointer; }
     .sum-row:hover { opacity: 0.92; }
     .sum-row-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; }
@@ -296,7 +304,6 @@
     </div>
     <div class="top-actions">
       <button id="queueBtn" class="pill-btn warn hidden" title="Pending offline sync">⏳ <span id="queueCount">0</span></button>
-      <button id="tripModeBtn" class="pill-btn" title="Toggle Trip Mode">✈ Trip</button>
       <button id="syncBtn" class="pill-btn" title="Sync with Google Sheet">↻</button>
       <button id="themeBtn" class="pill-btn" title="Toggle Light/Dark">◐</button>
     </div>
@@ -320,11 +327,6 @@
       <div id="editBanner" class="edit-banner hidden">
         <span>Editing existing transaction</span>
         <button id="cancelEditBtn" style="text-decoration:underline;font-weight:700;">Cancel</button>
-      </div>
-
-      <div id="tripBanner" class="edit-banner hidden" style="background:var(--accent-soft);border-color:var(--accent);color:var(--accent);">
-        <span id="tripBannerText">✈ Trip Mode Active</span>
-        <button id="clearTripBtn" style="text-decoration:underline;font-weight:700;">Turn Off</button>
       </div>
 
       <!-- Segmented Type Switch -->
@@ -366,7 +368,7 @@
             <span id="fromAcctBalLbl" class="num" style="color:var(--fg);"></span>
           </div>
           <div id="fromPinnedStrip" class="hscroll" style="margin-bottom:8px;"></div>
-          <select id="fromAcctSelect" aria-label="From Account"></select>
+          <button id="fromAcctBtn" type="button" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;text-align:left;" aria-label="Choose From Account"></button>
         </div>
 
         <div id="swapWrap" class="hidden" style="text-align:center;margin:8px 0;">
@@ -379,7 +381,7 @@
             <span id="toAcctBalLbl" class="num" style="color:var(--fg);"></span>
           </div>
           <div id="toPinnedStrip" class="hscroll" style="margin-bottom:8px;"></div>
-          <select id="toAcctSelect" aria-label="To Account"></select>
+          <button id="toAcctBtn" type="button" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;text-align:left;" aria-label="Choose To Account"></button>
         </div>
       </div>
 
@@ -440,6 +442,8 @@
 
     <!-- ==================== SCREEN 3: ACCOUNTS & CAPS ==================== -->
     <section id="scr-accounts" class="screen">
+      <div id="accBalanceSummary"></div>
+
       <div class="card">
         <div class="card-title">
           <span>4 mpd Card Bonus Caps (Current Cycle)</span>
@@ -454,6 +458,13 @@
           <span id="accSummarySgd" class="num" style="color:var(--fg);"></span>
         </div>
         <input id="accSearch" type="search" placeholder="Search account..." style="margin-bottom:8px;" />
+        <div id="accCurrFilter" class="chip-grid" style="margin-bottom:8px;">
+          <button type="button" class="pill-btn active" data-acurr="ALL">All</button>
+          <button type="button" class="pill-btn" data-acurr="SGD">SGD</button>
+          <button type="button" class="pill-btn" data-acurr="MYR">MYR</button>
+          <button type="button" class="pill-btn" data-acurr="USD">USD</button>
+          <button type="button" class="pill-btn" data-acurr="OTHERS">Others</button>
+        </div>
         <div id="accList"></div>
       </div>
     </section>
@@ -635,6 +646,24 @@
     }
   };
 
+  const DISPLAY_LABELS = {
+    Tax_Fees: 'Tax & Fees',
+    Active_Income: 'Active Income',
+    Passive_Income: 'Passive Income',
+    One_Off_Income: 'One-Off',
+    Family_Friends: 'Family & Friends',
+    Clothing_Shoes: 'Clothing & Shoes',
+    Books_Learning: 'Books & Learning',
+    Parking_Tolls: 'Parking & Tolls',
+    Taxes_Fees: 'Taxes & Fees',
+    Invest_Bank_Fees: 'Invest & Bank Fees',
+    Gifts_AngPao: 'Gifts / Ang Pao'
+  };
+  function fmtLabel(key) {
+    if (!key) return '';
+    return DISPLAY_LABELS[key] || String(key).replace(/_/g, ' ');
+  }
+
   const EXP_TAGS = ['#CORE', '#OPTI', '#LUX', '#PASSIVE', '#ACTIVE'];
   const INC_TAGS = ['#ACTIVE', '#PASSIVE', '#ONE_OFF'];
 
@@ -659,18 +688,24 @@
     const today = todayStr();
     return {
       accounts: [
-        { name: 'DBS', currency: 'SGD', group: 'SG Banks', pinned: true, opening: 5000, balance: 5000, active: true, notes: 'Demo SG bank' },
+        { name: 'DBS', currency: 'SGD', group: 'Cash', pinned: true, opening: 5000, balance: 5000, active: true, notes: 'Demo SG bank' },
+        { name: 'Vouchers', currency: 'SGD', group: 'Cash', pinned: true, opening: 300, balance: 300, active: true, notes: 'CDC / Supermarket' },
+        { name: 'TNG', currency: 'MYR', group: 'Cash', pinned: true, opening: 800, balance: 800, active: true, notes: 'MYR eWallet' },
+        { name: 'Maybank', currency: 'MYR', group: 'Cash', pinned: false, opening: 2500, balance: 2500, active: true, notes: '' },
+        { name: 'Dollar', currency: 'USD', group: 'Cash', pinned: false, opening: 500, balance: 500, active: true, notes: 'Physical USD' },
+        { name: 'Yen', currency: 'JPY', group: 'Cash', pinned: false, opening: 50000, balance: 50000, active: true, notes: 'Physical JPY' },
+        { name: 'Reimbursement', currency: 'SGD', group: 'Cash', pinned: false, opening: 45, balance: 45, active: true, notes: 'Work / medical claim clearing' },
         { name: 'Citi Rewards', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: -240, balance: -240, active: true, notes: 'Cap S$1k (9th–8th)' },
         { name: 'UOB Platinum', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: -85, balance: -85, active: true, notes: 'Dining S$600 + Online S$600' },
         { name: 'Lady Solitaire', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: -60, balance: -60, active: true, notes: 'Food S$750 + Travel S$750' },
         { name: 'DBS Woman', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: -120, balance: -120, active: true, notes: 'Cap S$1k' },
         { name: 'Trust Card', currency: 'SGD', group: 'Credit Cards', pinned: true, opening: 0, balance: 0, active: true, notes: '0% FX overseas' },
-        { name: 'Vouchers', currency: 'SGD', group: 'SG Cash & Wallets', pinned: true, opening: 300, balance: 300, active: true, notes: 'CDC / Supermarket' },
-        { name: 'TNG', currency: 'MYR', group: 'MYR & FX', pinned: true, opening: 800, balance: 800, active: true, notes: 'MYR eWallet' },
-        { name: 'Maybank', currency: 'MYR', group: 'MYR & FX', pinned: false, opening: 2500, balance: 2500, active: true, notes: '' },
-        { name: 'Yen', currency: 'JPY', group: 'MYR & FX', pinned: false, opening: 50000, balance: 50000, active: true, notes: 'Physical JPY' },
-        { name: 'OA', currency: 'SGD', group: 'CPF & Retirement', pinned: false, opening: 10000, balance: 10000, active: true, notes: '' },
-        { name: 'Vanguard', currency: 'USD', group: 'Brokerage & Invest', pinned: false, opening: 1000, balance: 1000, active: true, notes: 'USD brokerage' }
+        { name: '115D Tenant Deposit', currency: 'SGD', group: 'Tenant Deposits', pinned: false, opening: -1000, balance: -1000, active: true, notes: 'Refundable tenant deposit' },
+        { name: 'Securities', currency: 'SGD', group: 'Investments', pinned: false, opening: 25000, balance: 25000, active: true, notes: 'IBKR / FSM (incl. SBO)' },
+        { name: 'Agilent Stock', currency: 'SGD', group: 'Investments', pinned: false, opening: 12000, balance: 12000, active: true, notes: 'Fidelity ESPP & RSU' },
+        { name: 'Vanguard', currency: 'USD', group: 'Investments', pinned: false, opening: 1000, balance: 1000, active: true, notes: 'USD brokerage' },
+        { name: 'OA', currency: 'SGD', group: 'Locked / Illiquid', pinned: false, opening: 10000, balance: 10000, active: true, notes: 'CPF OA' },
+        { name: 'SRS', currency: 'SGD', group: 'Locked / Illiquid', pinned: false, opening: 8000, balance: 8000, active: true, notes: 'SRS retirement' }
       ],
       templates: [
         { name: 'Agilent Claimable Internet', type: 'Expense', category: 'Housing', subCategory: 'Internet', fromAccount: 'Citi Rewards', toAccount: '', amount: 45, currency: 'SGD', tag: '#CORE', context: 'Agilent_Claim', note: 'Home fibre internet' },
@@ -710,14 +745,12 @@
     CFG: 'ledger27_cfg_v1',
     DATA: 'ledger27_data_v1',
     QUEUE: 'ledger27_queue_v1',
-    TRIP: 'ledger27_trip_v1',
     THEME: 'ledger27_theme_v1'
   };
 
   let cfg = loadJson(LS.CFG, { url: '', key: '', demo: false, lastSync: '' });
   let db = loadJson(LS.DATA, null);
   let queue = loadJson(LS.QUEUE, []);
-  let tripMode = loadJson(LS.TRIP, { active: false, context: '', currency: 'JPY' });
 
   const form = {
     editId: null,
@@ -1137,6 +1170,56 @@
     }
   }
 
+  const ACCT_GROUP_ORDER = ['Cash', 'Credit Cards', 'Tenant Deposits', 'Investments', 'Locked / Illiquid'];
+  let accScreenCurrFilter = 'ALL';
+
+  function getDisplayGroup(a) {
+    if (!a) return 'Cash';
+    const raw = String(a.group || '').trim();
+    const low = raw.toLowerCase();
+    const nameLow = String(a.name || '').trim().toLowerCase();
+
+    if (low === 'cash') return 'Cash';
+    if (low === 'credit cards' || low === 'credit card' || low === 'cards') return 'Credit Cards';
+    if (low === 'tenant deposits' || low === 'tenant deposit' || low === 'deposits') return 'Tenant Deposits';
+    if (low === 'liabilities' || low === 'liability') {
+      return (nameLow.includes('deposit') || nameLow.includes('tenant') || nameLow.includes('canberra de'))
+        ? 'Tenant Deposits'
+        : 'Credit Cards';
+    }
+    if (low === 'investments' || low === 'investment') return 'Investments';
+    if (low === 'locked / illiquid' || low === 'locked' || low === 'illiquid' || low === 'retirement' || low === 'real estate') {
+      return 'Locked / Illiquid';
+    }
+    // Backwards-compatible mapping for legacy Google Sheet group labels
+    if (['sg banks', 'sg cash & wallets', 'myr accounts', 'usd & fx', 'myr & fx', 'cash & deposits'].includes(low)) return 'Cash';
+    if (low === 'cpf & retirement') return 'Locked / Illiquid';
+    if (low === 'brokerage & invest') {
+      if (nameLow === 'srs' || nameLow.startsWith('srs ') || nameLow === 'oa-investment') return 'Locked / Illiquid';
+      return 'Investments';
+    }
+    return raw || 'Cash';
+  }
+
+  function matchesCurrChip(curr, chip) {
+    if (!chip || chip === 'ALL') return true;
+    if (chip === 'OTHERS') return !['SGD', 'MYR', 'USD'].includes(curr);
+    return curr === chip;
+  }
+
+  function groupAccountsOrdered(accs) {
+    const groups = {};
+    accs.forEach(a => {
+      const g = getDisplayGroup(a);
+      (groups[g] = groups[g] || []).push(a);
+    });
+    const keys = [
+      ...ACCT_GROUP_ORDER.filter(g => groups[g]?.length),
+      ...Object.keys(groups).filter(g => !ACCT_GROUP_ORDER.includes(g))
+    ];
+    return keys.map(g => [g, groups[g]]);
+  }
+
   function renderAccountPickers() {
     const accs = (db?.accounts || []).filter(a => a.active);
     const pinned = accs.filter(a => a.pinned);
@@ -1145,14 +1228,6 @@
     caps.forEach(c => {
       if (!capByAcct[c.acct] || c.pct > capByAcct[c.acct].pct) capByAcct[c.acct] = c;
     });
-
-    const groups = {};
-    accs.forEach(a => { (groups[a.group] = groups[a.group] || []).push(a); });
-    const optsHtml = Object.keys(groups).map(g =>
-      `<optgroup label="${esc(g)}">${groups[g].map(a =>
-        `<option value="${esc(a.name)}">${esc(a.name)} (${a.currency}) · ${fmtAmt(a.balance, a.currency)}</option>`
-      ).join('')}</optgroup>`
-    ).join('');
 
     const buildChips = (selectedName, which) => pinned.map(a => {
       const cap = capByAcct[a.name];
@@ -1165,6 +1240,17 @@
         </button>`;
     }).join('');
 
+    const renderBtnInner = (acc) => acc ? `
+      <span style="display:flex;align-items:center;gap:6px;min-width:0;">
+        <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(acc.name)}</span>
+        <span class="badge">${esc(acc.currency)}</span>
+        <span class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(getDisplayGroup(acc))}</span>
+      </span>
+      <span class="num" style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <span style="font-size:12px;font-weight:600;color:${acc.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(acc.balance, acc.currency)}</span>
+        <span class="muted">▾</span>
+      </span>` : `<span class="muted">Select account…</span><span class="muted">▾</span>`;
+
     const showFrom = form.type === 'Expense' || form.type === 'Transfer';
     const showTo = form.type === 'Income' || form.type === 'Transfer';
     $('fromAcctSection').classList.toggle('hidden', !showFrom);
@@ -1176,14 +1262,89 @@
 
     $('fromPinnedStrip').innerHTML = buildChips(form.fromAccount, 'from');
     $('toPinnedStrip').innerHTML = buildChips(form.toAccount, 'to');
-    $('fromAcctSelect').innerHTML = optsHtml;
-    $('toAcctSelect').innerHTML = optsHtml;
-    $('fromAcctSelect').value = form.fromAccount;
-    $('toAcctSelect').value = form.toAccount;
 
     const fa = getAcc(form.fromAccount), ta = getAcc(form.toAccount);
+    $('fromAcctBtn').innerHTML = renderBtnInner(fa);
+    $('toAcctBtn').innerHTML = renderBtnInner(ta);
     $('fromAcctBalLbl').textContent = fa ? `${fa.currency} · ${fmtAmt(fa.balance, fa.currency)}` : '';
     $('toAcctBalLbl').textContent = ta ? `${ta.currency} · ${fmtAmt(ta.balance, ta.currency)}` : '';
+  }
+
+  function openAccountPickerModal(which, onPick) {
+    const selectedName = which === 'from' ? form.fromAccount : form.toAccount;
+    const title = which === 'from'
+      ? (form.type === 'Transfer' ? 'Select From Account' : 'Pay From Account')
+      : (form.type === 'Transfer' ? 'Select To Account' : 'Deposit Into Account');
+    let currChip = 'ALL';
+
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:700;">${esc(title)}</div>
+        <button class="pill-btn" id="mClose">✕</button>
+      </div>
+      <input id="apSearch" type="search" placeholder="Search account name or group..." style="margin-bottom:8px;" autocomplete="off" />
+      <div id="apCurrChips" class="chip-grid" style="margin-bottom:10px;">
+        <button type="button" class="pill-btn active" data-apcurr="ALL">All</button>
+        <button type="button" class="pill-btn" data-apcurr="SGD">SGD</button>
+        <button type="button" class="pill-btn" data-apcurr="MYR">MYR</button>
+        <button type="button" class="pill-btn" data-apcurr="USD">USD</button>
+        <button type="button" class="pill-btn" data-apcurr="OTHERS">Others</button>
+      </div>
+      <div id="apList" style="max-height:52vh;overflow-y:auto;"></div>
+    `);
+
+    $('mClose').onclick = closeModal;
+
+    const renderList = () => {
+      const q = ($('apSearch').value || '').trim().toLowerCase();
+      const filtered = (db?.accounts || []).filter(a => {
+        if (!a.active) return false;
+        if (!matchesCurrChip(a.currency, currChip)) return false;
+        if (!q) return true;
+        return (a.name + ' ' + getDisplayGroup(a) + ' ' + a.currency + ' ' + (a.notes || '')).toLowerCase().includes(q);
+      });
+      const grouped = groupAccountsOrdered(filtered);
+      $('apList').innerHTML = grouped.length ? grouped.map(([g, list]) => `
+        <div style="font-size:11px;font-weight:700;color:var(--accent);margin:8px 0 4px;">${esc(g)}</div>
+        ${list.map(a => {
+          const isSel = a.name === selectedName;
+          return `
+            <div class="list-item" style="cursor:pointer;padding:9px 8px;border-radius:10px;${isSel ? 'background:var(--accent-soft);' : ''}" data-ap-pick="${esc(a.name)}">
+              <div class="li-main">
+                <div class="li-title">
+                  <span>${esc(a.name)}</span>
+                  <span class="badge">${esc(a.currency)}</span>
+                  ${isSel ? `<span class="badge ctx">Selected</span>` : ''}
+                </div>
+                ${a.notes ? `<div class="li-sub">${esc(a.notes)}</div>` : ''}
+              </div>
+              <div class="li-right num">
+                <div style="font-weight:700;color:${a.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(a.balance, a.currency)}</div>
+              </div>
+            </div>`;
+        }).join('')}
+      `).join('') : `<div class="muted" style="text-align:center;padding:18px 0;">No matching accounts.</div>`;
+    };
+
+    $('apSearch').addEventListener('input', renderList);
+    $('apCurrChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-apcurr]');
+      if (!b) return;
+      const val = b.dataset.apcurr;
+      currChip = (val !== 'ALL' && currChip === val) ? 'ALL' : val;
+      $('apCurrChips').querySelectorAll('[data-apcurr]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.apcurr === currChip);
+      });
+      renderList();
+    });
+    $('apList').addEventListener('click', e => {
+      const row = e.target.closest('[data-ap-pick]');
+      if (!row) return;
+      closeModal();
+      onPick(row.dataset.apPick);
+    });
+
+    renderList();
   }
 
   function renderCategoryChips() {
@@ -1198,12 +1359,12 @@
     const subs = catMap[form.category];
     if (!subs.includes(form.subCategory)) form.subCategory = subs[0];
 
-    $('selectedCatLbl').textContent = `${form.category.replace('_', ' ')} › ${form.subCategory.replace(/_/g, ' ')}`;
+    $('selectedCatLbl').textContent = `${fmtLabel(form.category)} › ${fmtLabel(form.subCategory)}`;
     $('catChips').innerHTML = catKeys.map(k =>
-      `<button type="button" class="chip ${k === form.category ? 'active' : ''}" data-cat="${k}">${k.replace('_', ' & ')}</button>`
+      `<button type="button" class="chip ${k === form.category ? 'active' : ''}" data-cat="${k}">${esc(fmtLabel(k))}</button>`
     ).join('');
     $('subChips').innerHTML = subs.map(s =>
-      `<button type="button" class="chip sub ${s === form.subCategory ? 'active' : ''}" data-sub="${s}">${s.replace(/_/g, ' ')}</button>`
+      `<button type="button" class="chip sub ${s === form.subCategory ? 'active' : ''}" data-sub="${s}">${esc(fmtLabel(s))}</button>`
     ).join('');
 
     if (!form.tagManual) form.tag = suggestTag();
@@ -1240,19 +1401,6 @@
     $('histContextFilter').value = prevFilter;
   }
 
-  function renderTripBanner() {
-    const btn = $('tripModeBtn');
-    const ban = $('tripBanner');
-    btn.classList.toggle('active', tripMode.active);
-    ban.classList.toggle('hidden', !tripMode.active);
-    if (tripMode.active) {
-      btn.textContent = `✈ ${tripMode.context}`;
-      $('tripBannerText').textContent = `✈ Trip Mode: ${tripMode.context} · Default ${tripMode.currency} & Travel`;
-    } else {
-      btn.textContent = '✈ Trip';
-    }
-  }
-
   // =========================================================================
   // RENDERING: TEMPLATES, ACCOUNTS, HISTORY, MILES
   // =========================================================================
@@ -1283,6 +1431,13 @@
     $('tplList')._items = tpls;
   }
 
+  function fmtSgdTile(val) {
+    const n = Number(val) || 0;
+    const abs = Math.abs(n);
+    const dec = abs >= 100000 ? 0 : 2;
+    return `${n < 0 ? '−' : ''}S$${abs.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+  }
+
   function renderAccountsScreen() {
     const caps = computeCardCaps();
     $('cardCapsList').innerHTML = caps.map(c => {
@@ -1297,37 +1452,103 @@
         </div>`;
     }).join('');
 
-    const q = ($('accSearch').value || '').trim().toLowerCase();
-    const accs = (db?.accounts || []).filter(a => a.active && (!q || (a.name + ' ' + a.group + ' ' + a.currency).toLowerCase().includes(q)));
-    const liquidGroups = new Set(['SG Banks', 'Credit Cards', 'SG Cash & Wallets', 'MYR & FX']);
-    let liqSgd = 0;
-    (db?.accounts || []).filter(a => a.active && liquidGroups.has(a.group)).forEach(a => {
-      liqSgd += a.balance * getFx(a.currency);
+    const activeAll = (db?.accounts || []).filter(a => a.active);
+    const bucketSum = { Cash: 0, 'Credit Cards': 0, 'Tenant Deposits': 0, Investments: 0, 'Locked / Illiquid': 0 };
+    const bucketCnt = { Cash: 0, 'Credit Cards': 0, 'Tenant Deposits': 0, Investments: 0, 'Locked / Illiquid': 0 };
+    activeAll.forEach(a => {
+      const g = getDisplayGroup(a);
+      const sgd = a.balance * getFx(a.currency);
+      if (bucketSum[g] !== undefined) {
+        bucketSum[g] += sgd;
+        bucketCnt[g] += 1;
+      } else {
+        bucketSum.Cash += sgd;
+        bucketCnt.Cash += 1;
+      }
     });
-    $('accSummarySgd').textContent = `Liquid Net: ${fmtAmt(liqSgd, 'SGD')}`;
+    const cashSgd = bucketSum.Cash;
+    const ccSgd = bucketSum['Credit Cards'];
+    const tdSgd = bucketSum['Tenant Deposits'];
+    const invSgd = bucketSum.Investments;
+    const lockedSgd = bucketSum['Locked / Illiquid'];
+    const freeCashSgd = cashSgd + ccSgd + tdSgd;
+    const netAllSgd = freeCashSgd + invSgd + lockedSgd;
 
-    const groups = {};
-    accs.forEach(a => { (groups[a.group] = groups[a.group] || []).push(a); });
-    $('accList').innerHTML = Object.entries(groups).map(([g, list]) => `
-      <div style="font-size:11px;font-weight:700;color:var(--accent);margin:10px 0 4px;">${esc(g)}</div>
-      ${list.map(a => {
-        const sgd = a.balance * getFx(a.currency);
-        return `
-          <div class="list-item" style="cursor:pointer;" data-reconcile="${esc(a.name)}">
-            <div class="li-main">
-              <div class="li-title">
-                <span>${esc(a.name)}</span>
-                <span class="badge">${esc(a.currency)}</span>
+    $('accBalanceSummary').innerHTML = `
+      <div class="kpi-grid-2">
+        <div class="kpi-box">
+          <div class="kl">True Free Cash</div>
+          <div class="kv num" style="color:${freeCashSgd < 0 ? 'var(--err)' : 'var(--ok)'};">${fmtSgdTile(freeCashSgd)}</div>
+          <div class="ks num">Cash ${fmtSgdTile(cashSgd)}</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kl">Investments</div>
+          <div class="kv num" style="color:var(--accent);">${fmtSgdTile(invSgd)}</div>
+          <div class="ks">${bucketCnt.Investments} accts · Marketable</div>
+        </div>
+      </div>
+      <div class="kpi-grid-3">
+        <div class="kpi-box">
+          <div class="kl">Credit Cards</div>
+          <div class="kv num" style="font-size:13px;color:${ccSgd < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtSgdTile(ccSgd)}</div>
+          <div class="ks">${bucketCnt['Credit Cards']} cards</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kl">Tenant Dep.</div>
+          <div class="kv num" style="font-size:13px;color:${tdSgd < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtSgdTile(tdSgd)}</div>
+          <div class="ks">${bucketCnt['Tenant Deposits']} held</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kl">Locked</div>
+          <div class="kv num" style="font-size:13px;color:var(--purp);">${fmtSgdTile(lockedSgd)}</div>
+          <div class="ks">CPF · SRS · Prop</div>
+        </div>
+      </div>`;
+
+    const q = ($('accSearch').value || '').trim().toLowerCase();
+    const isFiltered = Boolean(q || (accScreenCurrFilter && accScreenCurrFilter !== 'ALL'));
+    const accs = activeAll.filter(a => {
+      if (!matchesCurrChip(a.currency, accScreenCurrFilter)) return false;
+      if (!q) return true;
+      return (a.name + ' ' + getDisplayGroup(a) + ' ' + a.currency + ' ' + (a.notes || '')).toLowerCase().includes(q);
+    });
+    const shownSgd = accs.reduce((s, a) => s + a.balance * getFx(a.currency), 0);
+    $('accSummarySgd').textContent = isFiltered
+      ? `Filtered: ${fmtAmt(shownSgd, 'SGD')}`
+      : `Net: ${fmtSgdTile(netAllSgd)}`;
+
+    const grouped = groupAccountsOrdered(accs);
+    $('accList').innerHTML = grouped.length ? grouped.map(([g, list]) => {
+      const grpSgd = list.reduce((s, a) => s + a.balance * getFx(a.currency), 0);
+      const currs = [...new Set(list.map(a => a.currency))];
+      let grpSumTxt = fmtAmt(grpSgd, 'SGD');
+      if (currs.length === 1 && currs[0] !== 'SGD') {
+        const grpNative = list.reduce((s, a) => s + a.balance, 0);
+        grpSumTxt = `${fmtAmt(grpNative, currs[0])} · ≈ ${fmtAmt(grpSgd, 'SGD')}`;
+      }
+      return `
+        <div class="grp-hdr">
+          <span class="gh-name">${esc(g)} (${list.length})</span>
+          <span class="gh-sum num" style="color:${grpSgd < 0 ? 'var(--err)' : 'var(--fg)'};">${grpSumTxt}</span>
+        </div>
+        ${list.map(a => {
+          const sgd = a.balance * getFx(a.currency);
+          return `
+            <div class="list-item" style="cursor:pointer;" data-reconcile="${esc(a.name)}">
+              <div class="li-main">
+                <div class="li-title">
+                  <span>${esc(a.name)}</span>
+                  <span class="badge">${esc(a.currency)}</span>
+                </div>
+                ${a.notes ? `<div class="li-sub">${esc(a.notes)}</div>` : ''}
               </div>
-              ${a.notes ? `<div class="li-sub">${esc(a.notes)}</div>` : ''}
-            </div>
-            <div class="li-right num">
-              <div style="font-weight:700;color:${a.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(a.balance, a.currency)}</div>
-              ${a.currency !== 'SGD' ? `<div class="li-sub">≈ ${fmtAmt(sgd, 'SGD')}</div>` : ''}
-            </div>
-          </div>`;
-      }).join('')}
-    `).join('');
+              <div class="li-right num">
+                <div style="font-weight:700;color:${a.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(a.balance, a.currency)}</div>
+                ${a.currency !== 'SGD' ? `<div class="li-sub">≈ ${fmtAmt(sgd, 'SGD')}</div>` : ''}
+              </div>
+            </div>`;
+        }).join('')}`;
+    }).join('') : `<div class="muted" style="text-align:center;padding:16px 0;">No matching accounts.</div>`;
   }
 
   const histState = {
@@ -1511,7 +1732,7 @@
       return `
         <div class="sum-row" data-drill-q="${histState.period} ${esc(x.key)}">
           <div class="sum-row-top">
-            <span style="font-weight:600;">${esc(x.key.replace('_', ' & '))}</span>
+            <span style="font-weight:600;">${esc(fmtLabel(x.key))}</span>
             <span class="num"><b>${fmtAmt(x.val, 'SGD')}</b> <span class="muted">(${pct.toFixed(0)}%)</span></span>
           </div>
           <div class="sum-bar"><div class="sum-fill" style="width:${pct}%;background:var(--accent);"></div></div>
@@ -1527,7 +1748,7 @@
       return `
         <div class="sum-row" data-drill-q="${histState.period} ${esc(x.key)}">
           <div class="sum-row-top">
-            <span style="font-weight:600;">${esc(x.key.replace(/_/g, ' '))}</span>
+            <span style="font-weight:600;">${esc(fmtLabel(x.key))}</span>
             <span class="num"><b>${fmtAmt(x.val, 'SGD')}</b> <span class="muted">(${pct.toFixed(0)}%)</span></span>
           </div>
           <div class="sum-bar"><div class="sum-fill" style="width:${pct}%;background:var(--ok);"></div></div>
@@ -1551,7 +1772,7 @@
     const list = (db?.transactions || []).filter(t => {
       if (ctxF && t.context !== ctxF) return false;
       if (!tokens.length) return true;
-      const hay = [t.category, t.subCategory, t.fromAccount, t.toAccount, t.note, t.context, t.tag, t.date, t.type].join(' ').toLowerCase();
+      const hay = [t.category, fmtLabel(t.category), t.subCategory, fmtLabel(t.subCategory), t.fromAccount, t.toAccount, t.note, t.context, t.tag, t.date, t.type].join(' ').toLowerCase();
       return tokens.every(tok => hay.includes(tok));
     });
     $('histCountLbl').textContent = `${list.length} shown`;
@@ -1570,7 +1791,7 @@
         <div class="list-item" style="cursor:pointer;" data-tx-id="${esc(t.id)}">
           <div class="li-main">
             <div class="li-title">
-              <span>${esc(t.type === 'Transfer' ? 'Transfer' : (t.subCategory || t.category || t.type).replace(/_/g, ' '))}</span>
+              <span>${esc(t.type === 'Transfer' ? 'Transfer' : fmtLabel(t.subCategory || t.category || t.type))}</span>
               ${t.context ? `<span class="badge ctx">${esc(t.context)}</span>` : ''}
               ${t.tag ? `<span class="badge tag">${esc(t.tag)}</span>` : ''}
               ${t._pending ? `<span class="badge pend">Queued</span>` : ''}
@@ -1641,7 +1862,6 @@
     if (!db) return;
     ensureDefaultFormSelections();
     renderCurrencySelect();
-    renderTripBanner();
     renderAccountPickers();
     renderCategoryChips();
     renderContextSelects();
@@ -1667,17 +1887,9 @@
     $('dateInput').value = todayStr();
     $('timeInput').value = nowTimeStr();
 
-    if (tripMode.active) {
-      form.type = 'Expense';
-      form.currency = tripMode.currency;
-      form.category = 'Travel';
-      form.subCategory = 'Food';
-      form.context = tripMode.context;
-    } else {
-      const activeAcc = getAcc(form.type === 'Income' ? form.toAccount : form.fromAccount);
-      form.currency = activeAcc?.currency || 'SGD';
-      form.context = '';
-    }
+    const activeAcc = getAcc(form.type === 'Income' ? form.toAccount : form.fromAccount);
+    form.currency = activeAcc?.currency || 'SGD';
+    form.context = '';
     syncTypeButtons();
     renderAll();
   }
@@ -1868,52 +2080,6 @@
     };
   }
 
-  function openTripModal() {
-    const trips = (db?.contexts || []).filter(c => c.type === 'Trip' && c.active !== false);
-    openModal(`
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div style="font-size:15px;font-weight:700;">✈ Trip Mode</div>
-        <button class="pill-btn" id="mClose">✕</button>
-      </div>
-      <div class="muted" style="font-size:12px;margin-bottom:10px;">
-        While enabled, every new expense automatically defaults to your trip's currency, Travel category, #LUX tag, and Context code.
-      </div>
-      ${trips.length ? `
-        <label class="field-lbl">Active Trip</label>
-        <select id="tmCtx" style="margin-bottom:8px;">
-          ${trips.map(t => `<option value="${esc(t.code)}" ${t.code === tripMode.context ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
-        </select>
-        <label class="field-lbl">Default Trip Currency</label>
-        <select id="tmCurr" style="margin-bottom:12px;">
-          ${CURRENCIES.map(c => `<option value="${c}" ${c === tripMode.currency ? 'selected' : ''}>${c}</option>`).join('')}
-        </select>
-        <div class="grid-2">
-          <button id="tmEnable" class="btn-primary" style="padding:10px;font-size:13px;">Enable Trip Mode</button>
-          <button id="tmDisable" class="btn-secondary" style="padding:10px;font-size:13px;">Turn Off</button>
-        </div>
-      ` : `<div class="muted" style="font-size:12px;margin-bottom:12px;">No active trips. Add one under <b>More → Manage Trips &amp; Contexts</b>.</div>
-        <button id="tmDisable" class="btn-secondary" style="width:100%;padding:10px;">Close</button>`}
-    `);
-    $('mClose').onclick = closeModal;
-    if ($('tmEnable')) {
-      $('tmEnable').onclick = () => {
-        tripMode = { active: true, context: $('tmCtx').value, currency: $('tmCurr').value };
-        saveJson(LS.TRIP, tripMode);
-        closeModal();
-        switchScreen('log');
-        resetFormForNext();
-        toast(`Trip Mode ON: ${tripMode.context} (${tripMode.currency})`);
-      };
-    }
-    $('tmDisable').onclick = () => {
-      tripMode.active = false;
-      saveJson(LS.TRIP, tripMode);
-      closeModal();
-      resetFormForNext();
-      toast('Trip Mode OFF');
-    };
-  }
-
   function openEditContextModal(code) {
     const c = (db?.contexts || []).find(x => x.code === code);
     if (!c) return;
@@ -1960,10 +2126,6 @@
       await submitMutation('updateContext', { oldCode: c.code, context: updated }, () => {
         const idx = db.contexts.findIndex(x => x.code === c.code);
         if (idx >= 0) db.contexts[idx] = updated;
-        if (tripMode.active && tripMode.context === c.code) {
-          tripMode.context = updated.code;
-          saveJson(LS.TRIP, tripMode);
-        }
       }, `Updated ${updated.code} ✓`);
     };
   }
@@ -1978,7 +2140,7 @@
       </div>
       <div class="card" style="background:var(--card-2);font-size:12px;">
         <div><b>Date:</b> ${esc(tx.date)} ${esc(tx.time)}</div>
-        <div><b>Category:</b> ${esc(tx.category || '—')} / ${esc(tx.subCategory || '—')}</div>
+        <div><b>Category:</b> ${esc(fmtLabel(tx.category) || '—')} / ${esc(fmtLabel(tx.subCategory) || '—')}</div>
         <div><b>Accounts:</b> ${esc(tx.fromAccount || '—')} → ${esc(tx.toAccount || '—')}</div>
         <div><b>FX / SGD:</b> ${tx.fxToSgd} → ${fmtAmt(tx.sgdAmount, 'SGD')}</div>
         <div><b>Tag / Context:</b> ${esc(tx.tag || '—')} · ${esc(tx.context || 'Daily')}</div>
@@ -2021,13 +2183,6 @@
     });
     $('syncBtn').addEventListener('click', () => syncBootstrap(false));
     $('queueBtn').addEventListener('click', () => flushQueue());
-    $('tripModeBtn').addEventListener('click', openTripModal);
-    $('clearTripBtn').addEventListener('click', () => {
-      tripMode.active = false;
-      saveJson(LS.TRIP, tripMode);
-      resetFormForNext();
-      toast('Trip Mode OFF');
-    });
     $('goSettingsBtn').addEventListener('click', () => switchScreen('more'));
     $('startDemoBtn').addEventListener('click', () => {
       cfg.demo = true;
@@ -2048,7 +2203,7 @@
       form.fxManual = false;
       syncTypeButtons();
       const acc = getAcc(form.type === 'Income' ? form.toAccount : form.fromAccount);
-      if (acc && !tripMode.active) form.currency = acc.currency;
+      if (acc) form.currency = acc.currency;
       renderAll();
     }));
 
@@ -2070,7 +2225,7 @@
       if (which === 'from') {
         form.fromAccount = name;
         const a = getAcc(name);
-        if (a && !tripMode.active && form.type !== 'Income') { form.currency = a.currency; form.fxManual = false; }
+        if (a && form.type !== 'Income') { form.currency = a.currency; form.fxManual = false; }
       } else {
         form.toAccount = name;
         const a = getAcc(name);
@@ -2086,8 +2241,8 @@
     $('toPinnedStrip').addEventListener('click', e => {
       const b = e.target.closest('.acct-chip'); if (b) handleAcctPick('to', b.dataset.acct);
     });
-    $('fromAcctSelect').addEventListener('change', e => handleAcctPick('from', e.target.value));
-    $('toAcctSelect').addEventListener('change', e => handleAcctPick('to', e.target.value));
+    $('fromAcctBtn').addEventListener('click', () => openAccountPickerModal('from', name => handleAcctPick('from', name)));
+    $('toAcctBtn').addEventListener('click', () => openAccountPickerModal('to', name => handleAcctPick('to', name)));
     $('swapAcctBtn').addEventListener('click', () => {
       const tmp = form.fromAccount; form.fromAccount = form.toAccount; form.toAccount = tmp;
       const a = getAcc(form.fromAccount); if (a) form.currency = a.currency;
@@ -2175,6 +2330,16 @@
 
     // Accounts & Reconcile
     $('accSearch').addEventListener('input', renderAccountsScreen);
+    $('accCurrFilter').addEventListener('click', e => {
+      const b = e.target.closest('[data-acurr]');
+      if (!b) return;
+      const val = b.dataset.acurr;
+      accScreenCurrFilter = (val !== 'ALL' && accScreenCurrFilter === val) ? 'ALL' : val;
+      $('accCurrFilter').querySelectorAll('[data-acurr]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.acurr === accScreenCurrFilter);
+      });
+      renderAccountsScreen();
+    });
     $('accList').addEventListener('click', e => {
       const row = e.target.closest('[data-reconcile]');
       if (row) openReconcileModal(row.dataset.reconcile);
@@ -2266,9 +2431,6 @@
         const updated = { ...c, active: nextActive };
         await submitMutation('updateContext', { oldCode: c.code, context: updated }, () => {
           c.active = nextActive;
-          if (!nextActive && tripMode.active && tripMode.context === c.code) {
-            tripMode.active = false; saveJson(LS.TRIP, tripMode);
-          }
           if (!nextActive && form.context === c.code) form.context = '';
         }, nextActive ? `Restored ${c.code} to Log ✓` : `Archived ${c.code} (hidden from Log) ✓`);
         return;
@@ -2279,9 +2441,6 @@
         const code = delBtn.dataset.ctxDel;
         await submitMutation('deleteContext', { code }, () => {
           db.contexts = db.contexts.filter(x => x.code !== code);
-          if (tripMode.active && tripMode.context === code) {
-            tripMode.active = false; saveJson(LS.TRIP, tripMode);
-          }
           if (form.context === code) form.context = '';
         }, `Deleted ${code} from list`);
       }
@@ -2350,7 +2509,7 @@
     if (db) {
       ensureDefaultFormSelections();
       const a = getAcc(form.fromAccount);
-      if (a) form.currency = tripMode.active ? tripMode.currency : a.currency;
+      if (a) form.currency = a.currency;
       renderAll();
       // Silent background sync on open (0ms UI block!)
       if (!cfg.demo && cfg.url && cfg.key) syncBootstrap(true);
