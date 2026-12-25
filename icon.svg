@@ -1,17 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e3a8a"/>
-    </linearGradient>
-    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#10b981"/>
+      <stop offset="0%" stop-color="#ecfdf5"/>
+      <stop offset="100%" stop-color="#d1fae5"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="88" y="112" width="336" height="288" rx="40" fill="none" stroke="url(#acc)" stroke-width="26"/>
-  <line x1="88" y1="196" x2="424" y2="196" stroke="url(#acc)" stroke-width="22"/>
-  <circle cx="348" cy="296" r="34" fill="#10b981"/>
-  <path d="M148 268h118M148 324h84" stroke="#e2e8f0" stroke-width="24" stroke-linecap="round"/>
+  <rect width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="3" y="3" width="114" height="114" rx="25" fill="none" stroke="#6ee7b7" stroke-width="2.5"/>
+  <!-- Sprout stem & leaves -->
+  <path d="M60 44 L60 25" stroke="#059669" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M60 32 C46 31, 41 20, 49 16 C56 13, 60 23, 60 32 Z" fill="#10b981"/>
+  <path d="M60 30 C74 28, 80 18, 72 14 C65 11, 60 21, 60 30 Z" fill="#059669"/>
+  <!-- Sparkles -->
+  <path d="M92 28l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#f59e0b"/>
+  <circle cx="27" cy="36" r="2.8" fill="#34d399"/>
+  <!-- Jar lid -->
+  <rect x="42" y="42" width="36" height="9" rx="4.5" fill="#1d4ed8"/>
+  <!-- Jar glass body -->
+  <rect x="32" y="51" width="56" height="50" rx="16" fill="#ffffff" stroke="#059669" stroke-width="3"/>
+  <!-- Coins inside bottom -->
+  <ellipse cx="48" cy="91" rx="9" ry="4.5" fill="#fbbf24"/>
+  <ellipse cx="64" cy="92" rx="10" ry="4.5" fill="#f59e0b"/>
+  <ellipse cx="73" cy="87" rx="8" ry="4" fill="#fcd34d"/>
+  <!-- Cute face -->
+  <circle cx="49" cy="70" r="2.8" fill="#0f172a"/>
+  <circle cx="71" cy="70" r="2.8" fill="#0f172a"/>
+  <path d="M55 75 Q60 80 65 75" fill="none" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>
+  <ellipse cx="43" cy="74" rx="3.8" ry="2" fill="#fda4af" opacity="0.65"/>
+  <ellipse cx="77" cy="74" rx="3.8" ry="2" fill="#fda4af" opacity="0.65"/>
+  <!-- Glass shine -->
+  <path d="M39 60 L39 74" stroke="#bfdbfe" stroke-width="3" stroke-linecap="round"/>
 </svg>
