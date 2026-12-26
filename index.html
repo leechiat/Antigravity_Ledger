@@ -546,6 +546,14 @@
             <input id="histSearch" type="search" placeholder="Search note / cat / acct..." />
             <select id="histContextFilter"></select>
           </div>
+          <div id="histDateMode" class="chip-grid" style="margin-bottom:8px;">
+            <button type="button" class="pill-btn active" data-dmode="all">All Dates</button>
+            <button type="button" class="pill-btn" data-dmode="year">Year</button>
+            <button type="button" class="pill-btn" data-dmode="month">Month</button>
+            <button type="button" class="pill-btn" data-dmode="day">Day</button>
+          </div>
+          <div id="histDateControls" class="hidden" style="margin-bottom:8px;"></div>
+          <div id="histFilterBar" class="hidden" style="margin-bottom:8px;padding:7px 10px;border-radius:7px;background:var(--card-2);border:1px solid var(--border);font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"></div>
           <div id="histList"></div>
         </div>
       </div>
@@ -849,6 +857,37 @@
     const d = new Date();
     return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
   }
+  const MONTH_MAP = {
+    Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06',
+    Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12'
+  };
+  function normalizeDateStr(val) {
+    const s = String(val || '').trim();
+    if (!s) return '';
+    const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (mIso) return `${mIso[1]}-${mIso[2].padStart(2,'0')}-${mIso[3].padStart(2,'0')}`;
+    const mJs = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\b/);
+    if (mJs) return `${mJs[3]}-${MONTH_MAP[mJs[1]]}-${mJs[2].padStart(2,'0')}`;
+    return s;
+  }
+  function normalizeTimeStr(val) {
+    const s = String(val || '').trim();
+    if (!s) return '';
+    const m = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?/);
+    if (m) return `${m[1].padStart(2,'0')}:${m[2]}`;
+    return s;
+  }
+  function normalizeTxObj(t) {
+    if (!t) return t;
+    return { ...t, date: normalizeDateStr(t.date), time: normalizeTimeStr(t.time) };
+  }
+  function normalizeDbObj(data) {
+    if (!data) return data;
+    if (Array.isArray(data.transactions)) {
+      data.transactions = data.transactions.map(normalizeTxObj);
+    }
+    return data;
+  }
   function uuid() {
     if (crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
@@ -1022,7 +1061,7 @@
         if (res.totalTxCount !== undefined) db.totalTxCount = res.totalTxCount;
         if (res.tx) {
           const i = db.transactions.findIndex(x => x.id === res.tx.id);
-          if (i >= 0) db.transactions[i] = { ...res.tx, _pending: false };
+          if (i >= 0) db.transactions[i] = { ...normalizeTxObj(res.tx), _pending: false };
         }
         saveJson(LS.DATA, db);
       }
@@ -1055,7 +1094,7 @@
     try {
       await flushQueue();
       const res = await apiGet('bootstrap');
-      db = res.data;
+      db = normalizeDbObj(res.data);
       saveJson(LS.DATA, db);
       cfg.lastSync = new Date().toISOString();
       saveJson(LS.CFG, cfg);
@@ -1614,7 +1653,11 @@
   const histState = {
     mode: 'list',      // 'list' | 'summary'
     gran: 'month',     // 'month' | 'year'
-    period: ''         // 'YYYY-MM' or 'YYYY'
+    period: '',        // 'YYYY-MM' or 'YYYY'
+    dateMode: 'all',   // 'all' | 'year' | 'month' | 'day'
+    dateYear: todayStr().slice(0, 4),
+    dateMonth: todayStr().slice(5, 7),
+    dateDay: todayStr()
   };
 
   const TIER_ORDER = ['#CORE', '#PASSIVE', '#OPTI', '#LUX', '#ACTIVE'];
@@ -1626,8 +1669,8 @@
     const monthly = {};
     (txs || []).forEach(t => {
       if (t.type !== 'Expense' && t.type !== 'Income') return;
-      const ym = String(t.date || '').slice(0, 7);
-      if (ym.length !== 7) return;
+      const ym = normalizeDateStr(t.date).slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
       if (!monthly[ym]) monthly[ym] = { inc: 0, exp: 0, incCat: {}, expCat: {}, expTag: {} };
       const m = monthly[ym];
       const sgd = Number(t.sgdAmount) || 0;
@@ -1648,14 +1691,16 @@
 
   function getEffectiveMonthlySummary() {
     const txs = db?.transactions || [];
-    const hasFullServerSummary = db?.summary && db?.totalTxCount > txs.length;
+    const srvKeys = db?.summary ? Object.keys(db.summary) : [];
+    const srvValid = srvKeys.length > 0 && srvKeys.every(k => /^\d{4}-\d{2}$/.test(k));
+    const hasFullServerSummary = srvValid && db?.totalTxCount > txs.length;
     if (!hasFullServerSummary) return buildLocalSummary(txs);
 
     // Clone server summary and overlay any pending offline-queued addTx rows
     const out = JSON.parse(JSON.stringify(db.summary));
     txs.filter(t => t._pending && (t.type === 'Expense' || t.type === 'Income')).forEach(t => {
-      const ym = String(t.date || '').slice(0, 7);
-      if (ym.length !== 7) return;
+      const ym = normalizeDateStr(t.date).slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
       if (!out[ym]) out[ym] = { inc: 0, exp: 0, incCat: {}, expCat: {}, expTag: {} };
       const m = out[ym];
       const sgd = Number(t.sgdAmount) || 0;
@@ -1734,7 +1779,7 @@
       <div class="kpi-box">
         <div class="kl">Net Saved</div>
         <div class="kv num" style="color:${net >= 0 ? 'var(--accent)' : 'var(--err)'};">${net >= 0 ? '+' : ''}${fmtAmt(net, 'SGD')}</div>
-        <div class="ks num">${savPct !== null ? `${savPct.toFixed(0)}% rate` : '—'}</div>
+        <div class="ks num">${savPct !== null && savPct >= -100 ? `${savPct.toFixed(0)}% rate` : (net < 0 ? 'Net outflow' : '—')}</div>
       </div>
     `;
 
@@ -1816,6 +1861,60 @@
     }).join('') : `<div class="muted" style="font-size:12px;padding:8px 0;text-align:center;">No income recorded in this period.</div>`;
   }
 
+  function renderHistoryDateControls() {
+    document.querySelectorAll('#histDateMode button').forEach(b => {
+      b.classList.toggle('active', b.dataset.dmode === histState.dateMode);
+    });
+    const wrap = $('histDateControls');
+    if (histState.dateMode === 'all') {
+      wrap.classList.add('hidden');
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.classList.remove('hidden');
+
+    const curYr = todayStr().slice(0, 4);
+    const txYrs = (db?.transactions || [])
+      .map(t => normalizeDateStr(t.date).slice(0, 4))
+      .filter(y => /^\d{4}$/.test(y));
+    const years = Array.from(new Set([curYr, histState.dateYear, ...txYrs])).filter(Boolean).sort().reverse();
+    if (!years.includes(histState.dateYear)) histState.dateYear = years[0];
+
+    if (histState.dateMode === 'year') {
+      wrap.innerHTML = `
+        <div class="row" style="gap:6px;">
+          <button type="button" class="btn-secondary" data-hstep="-1" style="padding:7px 11px;" title="Previous year">◀</button>
+          <select id="histYearSel" style="text-align:center;font-weight:700;padding:7px 10px;">
+            ${years.map(y => `<option value="${y}" ${y === histState.dateYear ? 'selected' : ''}>${y}</option>`).join('')}
+          </select>
+          <button type="button" class="btn-secondary" data-hstep="1" style="padding:7px 11px;" title="Next year">▶</button>
+        </div>`;
+    } else if (histState.dateMode === 'month') {
+      wrap.innerHTML = `
+        <div class="row" style="gap:6px;">
+          <button type="button" class="btn-secondary" data-hstep="-1" style="padding:7px 10px;" title="Previous month">◀</button>
+          <select id="histYearSel" style="width:94px;flex-shrink:0;text-align:center;font-weight:700;padding:7px 6px;">
+            ${years.map(y => `<option value="${y}" ${y === histState.dateYear ? 'selected' : ''}>${y}</option>`).join('')}
+          </select>
+          <select id="histMonthSel" style="flex:1;text-align:center;font-weight:700;padding:7px 8px;">
+            ${MONTH_NAMES.map((m, idx) => {
+              const mm = String(idx + 1).padStart(2, '0');
+              return `<option value="${mm}" ${mm === histState.dateMonth ? 'selected' : ''}>${m}</option>`;
+            }).join('')}
+          </select>
+          <button type="button" class="btn-secondary" data-hstep="1" style="padding:7px 10px;" title="Next month">▶</button>
+        </div>`;
+    } else if (histState.dateMode === 'day') {
+      wrap.innerHTML = `
+        <div class="row" style="gap:6px;">
+          <button type="button" class="btn-secondary" data-hstep="-1" style="padding:7px 10px;" title="Previous day">◀</button>
+          <input id="histDayInput" type="date" value="${esc(histState.dateDay)}" style="flex:1;padding:7px 8px;font-weight:600;" />
+          <button type="button" class="btn-secondary" data-hstep="1" style="padding:7px 10px;" title="Next day">▶</button>
+          <button type="button" class="pill-btn" data-htoday="1" style="padding:7px 9px;flex-shrink:0;">Today</button>
+        </div>`;
+    }
+  }
+
   function renderHistoryScreen() {
     document.querySelectorAll('#histModeSeg button').forEach(b => {
       b.classList.toggle('active', b.dataset.hmode === histState.mode);
@@ -1827,16 +1926,54 @@
       return;
     }
 
+    renderHistoryDateControls();
+
+    const datePrefix = histState.dateMode === 'year'
+      ? histState.dateYear
+      : histState.dateMode === 'month'
+        ? `${histState.dateYear}-${histState.dateMonth}`
+        : histState.dateMode === 'day'
+          ? histState.dateDay
+          : '';
+
     const tokens = ($('histSearch').value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     const ctxF = $('histContextFilter').value;
     const list = (db?.transactions || []).filter(t => {
+      const d = normalizeDateStr(t.date);
+      if (datePrefix) {
+        if (histState.dateMode === 'day' ? d !== datePrefix : !d.startsWith(datePrefix)) return false;
+      }
       if (ctxF && t.context !== ctxF) return false;
       if (!tokens.length) return true;
-      const hay = [t.category, fmtLabel(t.category), t.subCategory, fmtLabel(t.subCategory), t.fromAccount, t.toAccount, t.note, t.context, t.tag, t.date, t.type].join(' ').toLowerCase();
+      const hay = [t.category, fmtLabel(t.category), t.subCategory, fmtLabel(t.subCategory), t.fromAccount, t.toAccount, t.note, t.context, t.tag, d, t.type].join(' ').toLowerCase();
       return tokens.every(tok => hay.includes(tok));
     });
+
+    const isFiltered = Boolean(datePrefix || ctxF || tokens.length);
+    const filterBar = $('histFilterBar');
+    if (isFiltered) {
+      let incSum = 0, expSum = 0;
+      list.forEach(t => {
+        if (t.type === 'Income') incSum += Number(t.sgdAmount) || 0;
+        else if (t.type === 'Expense') expSum += Number(t.sgdAmount) || 0;
+      });
+      filterBar.classList.remove('hidden');
+      filterBar.innerHTML = `
+        <span class="num">
+          <b>${list.length}</b> tx
+          ${incSum > 0 ? ` · <span style="color:var(--ok);font-weight:700;">+${fmtAmt(incSum, 'SGD')}</span>` : ''}
+          ${expSum > 0 ? ` · <span style="color:var(--err);font-weight:700;">−${fmtAmt(expSum, 'SGD')}</span>` : ''}
+        </span>
+        <button type="button" class="pill-btn" data-hreset="1" style="padding:3px 8px;font-size:10px;">Clear filters</button>`;
+    } else {
+      filterBar.classList.add('hidden');
+      filterBar.innerHTML = '';
+    }
+
     $('histCountLbl').textContent = `${list.length} shown`;
-    $('histList').innerHTML = list.length ? list.slice(0, 120).map(t => {
+    $('histList').innerHTML = list.length ? list.slice(0, 200).map(t => {
+      const d = normalizeDateStr(t.date);
+      const tm = normalizeTimeStr(t.time);
       const cls = t.type === 'Expense' ? 'amt-exp' : t.type === 'Income' ? 'amt-inc' : 'amt-trf';
       const sign = t.type === 'Expense' ? '−' : t.type === 'Income' ? '+' : '';
       const accts = t.type === 'Transfer'
@@ -1856,7 +1993,7 @@
               ${t.tag ? `<span class="badge tag">${esc(t.tag)}</span>` : ''}
               ${t._pending ? `<span class="badge pend">Queued</span>` : ''}
             </div>
-            <div class="li-sub">${esc(t.date)} ${esc(t.time)} · ${esc(accts)}${t.note ? ` · ${esc(t.note)}` : ''}</div>
+            <div class="li-sub">${esc(d)} ${esc(tm)} · ${esc(accts)}${t.note ? ` · ${esc(t.note)}` : ''}</div>
             ${balTxt ? `<div class="li-sub num">${balTxt}${t.currency !== 'SGD' ? ` · FX ${t.fxToSgd} (${fmtAmt(t.sgdAmount, 'SGD')})` : ''}</div>` : ''}
           </div>
           <div class="li-right num">
@@ -1864,7 +2001,7 @@
             ${t.toAmount !== null && t.toAmount !== undefined ? `<div class="li-sub">→ ${t.toAmount}</div>` : ''}
           </div>
         </div>`;
-    }).join('') : `<div class="muted" style="padding:18px 0;text-align:center;">No transactions yet.</div>`;
+    }).join('') : `<div class="muted" style="padding:18px 0;text-align:center;">${isFiltered ? 'No transactions match this filter.' : 'No transactions yet.'}</div>`;
   }
 
   function renderMilesScreen() {
@@ -2444,11 +2581,72 @@
       }
       const row = e.target.closest('[data-drill-q]');
       if (row) {
-        $('histSearch').value = row.dataset.drillQ;
+        const parts = String(row.dataset.drillQ || '').trim().split(/\s+/);
+        const per = parts[0] || '';
+        const rest = parts.slice(1).join(' ');
+        if (/^\d{4}-\d{2}$/.test(per)) {
+          histState.dateMode = 'month';
+          histState.dateYear = per.slice(0, 4);
+          histState.dateMonth = per.slice(5, 7);
+          $('histSearch').value = rest;
+        } else if (/^\d{4}$/.test(per)) {
+          histState.dateMode = 'year';
+          histState.dateYear = per;
+          $('histSearch').value = rest;
+        } else {
+          $('histSearch').value = row.dataset.drillQ;
+        }
         $('histContextFilter').value = '';
         histState.mode = 'list';
         renderHistoryScreen();
       }
+    });
+
+    $('histDateMode').addEventListener('click', e => {
+      const b = e.target.closest('[data-dmode]');
+      if (!b) return;
+      histState.dateMode = b.dataset.dmode;
+      if (histState.dateMode === 'day' && !histState.dateDay) histState.dateDay = todayStr();
+      renderHistoryScreen();
+    });
+    $('histDateControls').addEventListener('change', e => {
+      if (e.target.id === 'histYearSel') histState.dateYear = e.target.value;
+      else if (e.target.id === 'histMonthSel') histState.dateMonth = e.target.value;
+      else if (e.target.id === 'histDayInput' && e.target.value) histState.dateDay = e.target.value;
+      renderHistoryScreen();
+    });
+    $('histDateControls').addEventListener('click', e => {
+      if (e.target.closest('[data-htoday]')) {
+        histState.dateDay = todayStr();
+        renderHistoryScreen();
+        return;
+      }
+      const stepBtn = e.target.closest('[data-hstep]');
+      if (!stepBtn) return;
+      const delta = Number(stepBtn.dataset.hstep) || 0;
+      if (histState.dateMode === 'year') {
+        histState.dateYear = String((Number(histState.dateYear) || Number(todayStr().slice(0, 4))) + delta);
+      } else if (histState.dateMode === 'month') {
+        let y = Number(histState.dateYear) || Number(todayStr().slice(0, 4));
+        let m = (Number(histState.dateMonth) || 1) + delta;
+        if (m < 1) { m = 12; y -= 1; }
+        else if (m > 12) { m = 1; y += 1; }
+        histState.dateYear = String(y);
+        histState.dateMonth = String(m).padStart(2, '0');
+      } else if (histState.dateMode === 'day') {
+        const cur = histState.dateDay || todayStr();
+        const [yy, mm, dd] = cur.split('-').map(Number);
+        const dt = new Date(yy, (mm || 1) - 1, (dd || 1) + delta);
+        histState.dateDay = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      }
+      renderHistoryScreen();
+    });
+    $('histFilterBar').addEventListener('click', e => {
+      if (!e.target.closest('[data-hreset]')) return;
+      histState.dateMode = 'all';
+      $('histSearch').value = '';
+      $('histContextFilter').value = '';
+      renderHistoryScreen();
     });
 
     $('histSearch').addEventListener('input', renderHistoryScreen);
@@ -2574,6 +2772,8 @@
     wireEvents();
 
     if (db) {
+      db = normalizeDbObj(db);
+      saveJson(LS.DATA, db);
       ensureDefaultFormSelections();
       const a = getAcc(form.fromAccount);
       if (a) form.currency = a.currency;
