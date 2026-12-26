@@ -822,6 +822,7 @@
 
   const form = {
     editId: null,
+    returnScreen: '',
     type: 'Expense',
     fromAccount: '',
     toAccount: '',
@@ -881,10 +882,15 @@
     if (!t) return t;
     return { ...t, date: normalizeDateStr(t.date), time: normalizeTimeStr(t.time) };
   }
+  function txSortKey(t) {
+    return `${normalizeDateStr(t?.date)} ${normalizeTimeStr(t?.time)}`;
+  }
   function normalizeDbObj(data) {
     if (!data) return data;
     if (Array.isArray(data.transactions)) {
-      data.transactions = data.transactions.map(normalizeTxObj);
+      data.transactions = data.transactions
+        .map(normalizeTxObj)
+        .sort((a, b) => txSortKey(b).localeCompare(txSortKey(a)));
     }
     return data;
   }
@@ -1147,7 +1153,7 @@
     // Replays local opening -> current for Demo mode or optimistic edit/delete
     const map = {};
     db.accounts.forEach(a => { map[a.name] = a.opening; });
-    const chron = db.transactions.slice().sort((a, b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time));
+    const chron = db.transactions.slice().sort((a, b) => txSortKey(a).localeCompare(txSortKey(b)));
     chron.forEach(t => {
       const { dFrom, dTo } = computeLocalDeltas(t);
       if (t.fromAccount && map.hasOwnProperty(t.fromAccount)) {
@@ -1947,7 +1953,7 @@
       if (!tokens.length) return true;
       const hay = [t.category, fmtLabel(t.category), t.subCategory, fmtLabel(t.subCategory), t.fromAccount, t.toAccount, t.note, t.context, t.tag, d, t.type].join(' ').toLowerCase();
       return tokens.every(tok => hay.includes(tok));
-    });
+    }).sort((a, b) => txSortKey(b).localeCompare(txSortKey(a)));
 
     const isFiltered = Boolean(datePrefix || ctxF || tokens.length);
     const filterBar = $('histFilterBar');
@@ -2074,6 +2080,7 @@
   // =========================================================================
   function resetFormForNext() {
     form.editId = null;
+    form.returnScreen = '';
     form.tagManual = false;
     form.fxManual = false;
     $('editBanner').classList.add('hidden');
@@ -2121,8 +2128,8 @@
 
     const tx = {
       id: form.editId || uuid(),
-      date: $('dateInput').value || todayStr(),
-      time: $('timeInput').value || nowTimeStr(),
+      date: normalizeDateStr($('dateInput').value) || todayStr(),
+      time: normalizeTimeStr($('timeInput').value) || nowTimeStr(),
       type: form.type,
       category: form.type === 'Transfer' ? '' : form.category,
       subCategory: form.type === 'Transfer' ? '' : form.subCategory,
@@ -2142,6 +2149,7 @@
     };
 
     const isEdit = Boolean(form.editId);
+    const returnTo = isEdit ? (form.returnScreen || 'history') : '';
     let toastMsg = '';
     await submitMutation(isEdit ? 'updateTx' : 'addTx', { tx }, () => {
       if (isEdit) {
@@ -2164,13 +2172,15 @@
           if (!toastMsg) toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
         }
         db.transactions.unshift(tx);
-        db.transactions.sort((a, b) => (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time));
+        db.transactions.sort((a, b) => txSortKey(b).localeCompare(txSortKey(a)));
       }
       resetFormForNext();
+      if (returnTo) switchScreen(returnTo);
     }, toastMsg);
   }
 
   function loadTxIntoForm(tx) {
+    form.returnScreen = activeScreen !== 'log' ? activeScreen : 'history';
     form.editId = tx.id;
     form.type = tx.type === 'Reconcile' ? 'Income' : tx.type;
     if (tx.fromAccount) form.fromAccount = tx.fromAccount;
@@ -2186,8 +2196,8 @@
     $('amtInput').value = tx.amount;
     $('fxRateInput').value = tx.fxToSgd;
     $('toAmtInput').value = tx.toAmount !== null && tx.toAmount !== undefined ? tx.toAmount : '';
-    $('dateInput').value = tx.date;
-    $('timeInput').value = tx.time;
+    $('dateInput').value = normalizeDateStr(tx.date);
+    $('timeInput').value = normalizeTimeStr(tx.time);
     $('noteInput').value = tx.note || '';
     $('editBanner').classList.remove('hidden');
     $('saveTxBtn').textContent = 'Update Transaction';
@@ -2478,7 +2488,11 @@
     });
 
     $('saveTxBtn').addEventListener('click', saveCurrentTx);
-    $('cancelEditBtn').addEventListener('click', resetFormForNext);
+    $('cancelEditBtn').addEventListener('click', () => {
+      const returnTo = form.returnScreen;
+      resetFormForNext();
+      if (returnTo) switchScreen(returnTo);
+    });
 
     // Templates
     $('tplSearch').addEventListener('input', renderTemplates);
