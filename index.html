@@ -177,11 +177,6 @@
     .sum-row-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; }
     .sum-bar { height: 6px; border-radius: 3px; background: var(--track-bg); overflow: hidden; }
     .sum-fill { height: 100%; border-radius: 3px; }
-    .yr-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 96px; padding-top: 8px; }
-    .yr-col { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; height: 100%; justify-content: flex-end; }
-    .yr-bars { display: flex; gap: 2px; align-items: flex-end; width: 100%; justify-content: center; flex: 1; }
-    .yr-b { width: 42%; border-radius: 2px 2px 0 0; min-height: 2px; }
-    .yr-lbl { font-size: 9px; color: var(--muted); font-weight: 600; }
 
     /* Amount Hero */
     .amt-wrap { display: flex; gap: 8px; align-items: stretch; }
@@ -579,14 +574,6 @@
         </div>
 
         <div class="kpi-grid-3" id="sumKpis"></div>
-
-        <div id="sumYearTrendCard" class="card hidden">
-          <div class="card-title">
-            <span>Monthly Income vs Expense</span>
-            <span class="muted" style="text-transform:none;letter-spacing:0;">Tap a month to drill in</span>
-          </div>
-          <div id="sumYearTrend" class="yr-chart"></div>
-        </div>
 
         <div class="card">
           <div class="card-title">
@@ -1032,8 +1019,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v13 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v13 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v13 · Not synced yet.');
+      ? 'v14 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v14 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v14 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -1833,30 +1820,6 @@
         <div class="ks num">${savPct !== null && savPct >= -100 ? `${savPct.toFixed(0)}% rate` : (net < 0 ? 'Net outflow' : '—')}</div>
       </div>
     `;
-
-    // Yearly 12-Month Trend Strip
-    const trendCard = $('sumYearTrendCard');
-    if (histState.gran === 'year') {
-      trendCard.classList.remove('hidden');
-      const yr = histState.period;
-      const mVals = MONTH_NAMES.map((lbl, idx) => {
-        const ym = `${yr}-${String(idx + 1).padStart(2, '0')}`;
-        const m = monthly[ym] || { inc: 0, exp: 0 };
-        return { ym, lbl, inc: m.inc || 0, exp: m.exp || 0 };
-      });
-      const maxV = Math.max(1, ...mVals.map(x => Math.max(x.inc, x.exp)));
-      $('sumYearTrend').innerHTML = mVals.map(x => `
-        <div class="yr-col" data-drill-ym="${x.ym}" title="${x.lbl}: Inc ${fmtAmt(x.inc)} · Exp ${fmtAmt(x.exp)}">
-          <div class="yr-bars">
-            <div class="yr-b" style="height:${Math.max(2, (x.inc / maxV) * 100)}%;background:var(--ok);opacity:${x.inc > 0 ? 0.9 : 0.18};"></div>
-            <div class="yr-b" style="height:${Math.max(2, (x.exp / maxV) * 100)}%;background:var(--err);opacity:${x.exp > 0 ? 0.9 : 0.18};"></div>
-          </div>
-          <div class="yr-lbl">${x.lbl[0]}</div>
-        </div>
-      `).join('');
-    } else {
-      trendCard.classList.add('hidden');
-    }
 
     // Lifestyle Tiers (CORE -> PASSIVE -> OPTI -> LUX -> ACTIVE)
     const tierRows = TIER_ORDER
@@ -2718,13 +2681,6 @@
     $('sumPrevBtn').addEventListener('click', () => stepPeriod(1));  // options are newest-first
     $('sumNextBtn').addEventListener('click', () => stepPeriod(-1));
     $('histSummaryView').addEventListener('click', e => {
-      const mCol = e.target.closest('[data-drill-ym]');
-      if (mCol) {
-        histState.gran = 'month';
-        histState.period = mCol.dataset.drillYm;
-        renderSummaryView();
-        return;
-      }
       const row = e.target.closest('[data-drill-q]');
       if (row) {
         const parts = String(row.dataset.drillQ || '').trim().split(/\s+/);
