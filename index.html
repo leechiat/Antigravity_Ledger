@@ -329,6 +329,31 @@
       text-align: center; padding: 18px 12px;
     }
     .field-lbl { font-size: 11px; font-weight: 600; color: var(--muted); display: block; margin-bottom: 4px; }
+
+    /* Compact Single-Screen + Log Layout */
+    #scr-log .seg { margin-bottom: 7px; padding: 3px; }
+    #scr-log .seg button { padding: 6px 4px; font-size: 12.5px; }
+    #scr-log .card { padding: 8px 10px; margin-bottom: 7px; }
+    #scr-log .card-title { margin-bottom: 5px; font-size: 10.5px; }
+    #scr-log .amt-input { font-size: 22px; padding: 6px 10px; }
+    #scr-log .curr-select { width: 82px; font-size: 13.5px; padding: 6px 4px; }
+    #scr-log .hscroll { gap: 5px; padding-bottom: 2px; }
+    #scr-log .acct-chip { min-width: 0; max-width: 140px; padding: 5px 9px; border-radius: 7px; }
+    #scr-log .acct-chip .ac-name { font-size: 11.5px; }
+    #scr-log .acct-chip .cap-bar { margin-top: 3px; }
+    #scr-log .chip-grid { gap: 5px; }
+    #scr-log .chip { padding: 5px 9px; font-size: 11.5px; }
+    #scr-log .chip.tag { padding: 4px 7px; font-size: 10.5px; }
+    #scr-log .field-lbl { font-size: 10px; margin-bottom: 3px; }
+    #scr-log input, #scr-log select { padding: 7px 9px; font-size: 12.5px; }
+    #scr-log .amt-input { font-size: 22px; padding: 6px 10px; }
+    #scr-log .btn-primary { padding: 11px; font-size: 14.5px; }
+    .log-acct-btn {
+      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 7px;
+      padding: 7px 10px; text-align: left; font-size: 12.5px;
+    }
+    .log-meta-grid { display: grid; grid-template-columns: 1fr 1.15fr 92px; gap: 6px; margin-bottom: 7px; }
   </style>
 </head>
 <body>
@@ -423,24 +448,22 @@
       <div class="card">
         <div id="fromAcctSection">
           <div class="card-title">
-            <span id="fromAcctTitle">Pay From Account</span>
-            <span id="fromAcctBalLbl" class="num" style="color:var(--fg);"></span>
+            <span id="fromAcctTitle">Pay From</span>
           </div>
-          <div id="fromPinnedStrip" class="hscroll" style="margin-bottom:8px;"></div>
-          <button id="fromAcctBtn" type="button" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;text-align:left;" aria-label="Choose From Account"></button>
+          <div id="fromPinnedStrip" class="hscroll" style="margin-bottom:5px;"></div>
+          <button id="fromAcctBtn" type="button" class="log-acct-btn" aria-label="Choose From Account"></button>
         </div>
 
-        <div id="swapWrap" class="hidden" style="text-align:center;margin:8px 0;">
-          <button id="swapAcctBtn" class="pill-btn">⇅ Swap Accounts</button>
+        <div id="swapWrap" class="hidden" style="text-align:center;margin:5px 0;">
+          <button id="swapAcctBtn" class="pill-btn">⇅ Swap</button>
         </div>
 
-        <div id="toAcctSection" class="hidden" style="margin-top:8px;">
+        <div id="toAcctSection" class="hidden" style="margin-top:5px;">
           <div class="card-title">
-            <span id="toAcctTitle">To Account</span>
-            <span id="toAcctBalLbl" class="num" style="color:var(--fg);"></span>
+            <span id="toAcctTitle">To</span>
           </div>
-          <div id="toPinnedStrip" class="hscroll" style="margin-bottom:8px;"></div>
-          <button id="toAcctBtn" type="button" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;text-align:left;" aria-label="Choose To Account"></button>
+          <div id="toPinnedStrip" class="hscroll" style="margin-bottom:5px;"></div>
+          <button id="toAcctBtn" type="button" class="log-acct-btn" aria-label="Choose To Account"></button>
         </div>
       </div>
 
@@ -450,38 +473,35 @@
           <span>Category</span>
           <span id="selectedCatLbl" style="color:var(--accent);text-transform:none;letter-spacing:0;"></span>
         </div>
-        <div id="catChips" class="chip-grid" style="margin-bottom:10px;"></div>
-        <div id="subCatWrap">
-          <div class="card-title" style="margin-bottom:6px;">Sub-Category</div>
+        <div id="catChips" class="chip-grid" style="margin-bottom:7px;"></div>
+        <div id="subCatWrap" style="border-top:1px solid var(--divider);padding-top:6px;">
           <div id="subChips" class="chip-grid"></div>
         </div>
       </div>
 
-      <!-- Tag + Context (Property / Trip / Claim) + Date + Note -->
+      <!-- Tag + Context + Date & Time + Note -->
       <div class="card">
-        <div id="tagSection" style="margin-bottom:10px;">
-          <div class="card-title">Lifestyle Tag (Auto-Suggested)</div>
-          <div id="tagChips" class="chip-grid"></div>
+        <div id="tagSection" style="display:flex;align-items:center;gap:6px;margin-bottom:7px;flex-wrap:wrap;">
+          <span class="field-lbl" style="margin:0;text-transform:uppercase;letter-spacing:0.04em;flex-shrink:0;">Tag</span>
+          <div id="tagChips" class="chip-grid" style="flex:1;"></div>
         </div>
 
-        <div class="grid-2" style="margin-bottom:8px;">
+        <div class="log-meta-grid">
           <div>
-            <label class="field-lbl" for="contextSelect">Context (Property / Trip / Claim)</label>
-            <select id="contextSelect"></select>
+            <label class="field-lbl" for="contextSelect">Context</label>
+            <select id="contextSelect" style="padding:6px 5px;font-size:12px;"></select>
           </div>
           <div>
-            <label class="field-lbl" for="dateInput">Date &amp; Time</label>
-            <div class="row" style="gap:4px;">
-              <input id="dateInput" type="date" style="padding:8px 6px;font-size:12px;" />
-              <input id="timeInput" type="time" style="padding:8px 6px;font-size:12px;width:82px;flex-shrink:0;" />
-            </div>
+            <label class="field-lbl" for="dateInput">Date</label>
+            <input id="dateInput" type="date" style="padding:6px 5px;font-size:12px;" />
+          </div>
+          <div>
+            <label class="field-lbl" for="timeInput">Time</label>
+            <input id="timeInput" type="time" style="padding:6px 4px;font-size:12px;" />
           </div>
         </div>
 
-        <div>
-          <label class="field-lbl" for="noteInput">Note (Merchant / Details)</label>
-          <input id="noteInput" type="text" placeholder="e.g. Poulet, Feb rent, Fibre bill..." />
-        </div>
+        <input id="noteInput" type="text" placeholder="Note (e.g. Poulet, Feb rent, Fibre bill...)" aria-label="Note" />
       </div>
 
       <button id="saveTxBtn" class="btn-primary">Save Transaction</button>
@@ -1019,8 +1039,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v14 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v14 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v14 · Not synced yet.');
+      ? 'v15 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v15 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v15 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -1359,7 +1379,6 @@
       return `
         <button type="button" class="acct-chip ${a.name === selectedName ? 'active' : ''}" data-which="${which}" data-acct="${esc(a.name)}">
           <div class="ac-name">${esc(a.name)}</div>
-          <div class="ac-bal num">${fmtAmt(a.balance, a.currency)}</div>
           ${cap ? `<div class="cap-bar" title="${esc(cap.label)}: S$${cap.spent}/${cap.cap}"><div class="cap-fill ${fillCls}" style="width:${cap.pct}%"></div></div>` : ''}
         </button>`;
     }).join('');
@@ -1370,10 +1389,7 @@
         <span class="badge">${esc(acc.currency)}</span>
         <span class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(getDisplayGroup(acc))}</span>
       </span>
-      <span class="num" style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-        <span style="font-size:12px;font-weight:600;color:${acc.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(acc.balance, acc.currency)}</span>
-        <span class="muted">▾</span>
-      </span>` : `<span class="muted">Select account…</span><span class="muted">▾</span>`;
+      <span class="muted" style="flex-shrink:0;">▾</span>` : `<span class="muted">Select account…</span><span class="muted">▾</span>`;
 
     const showFrom = form.type === 'Expense' || form.type === 'Transfer';
     const showTo = form.type === 'Income' || form.type === 'Transfer';
@@ -1381,8 +1397,8 @@
     $('toAcctSection').classList.toggle('hidden', !showTo);
     $('swapWrap').classList.toggle('hidden', form.type !== 'Transfer');
 
-    $('fromAcctTitle').textContent = form.type === 'Transfer' ? 'From Account' : 'Pay From Account';
-    $('toAcctTitle').textContent = form.type === 'Transfer' ? 'To Account' : 'Deposit Into Account';
+    $('fromAcctTitle').textContent = form.type === 'Transfer' ? 'From' : 'Pay From';
+    $('toAcctTitle').textContent = form.type === 'Transfer' ? 'To' : 'Deposit Into';
 
     $('fromPinnedStrip').innerHTML = buildChips(form.fromAccount, 'from');
     $('toPinnedStrip').innerHTML = buildChips(form.toAccount, 'to');
@@ -1390,8 +1406,6 @@
     const fa = getAcc(form.fromAccount), ta = getAcc(form.toAccount);
     $('fromAcctBtn').innerHTML = renderBtnInner(fa);
     $('toAcctBtn').innerHTML = renderBtnInner(ta);
-    $('fromAcctBalLbl').textContent = fa ? `${fa.currency} · ${fmtAmt(fa.balance, fa.currency)}` : '';
-    $('toAcctBalLbl').textContent = ta ? `${ta.currency} · ${fmtAmt(ta.balance, ta.currency)}` : '';
   }
 
   function openAccountPickerModal(which, onPick) {
