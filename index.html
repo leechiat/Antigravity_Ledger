@@ -1028,8 +1028,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'Not synced yet.');
+      ? 'v11 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v11 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v11 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -2150,13 +2150,12 @@
 
     const isEdit = Boolean(form.editId);
     const returnTo = isEdit ? (form.returnScreen || 'history') : '';
-    let toastMsg = '';
+    let toastMsg = isEdit ? 'Transaction updated ✓' : 'Saved ✓';
     await submitMutation(isEdit ? 'updateTx' : 'addTx', { tx }, () => {
       if (isEdit) {
         const idx = db.transactions.findIndex(x => x.id === tx.id);
         if (idx >= 0) db.transactions[idx] = tx;
         applyLocalRecalc();
-        toastMsg = 'Transaction updated ✓';
       } else {
         const { dFrom, dTo } = computeLocalDeltas(tx);
         if (tx.fromAccount && getAcc(tx.fromAccount)) {
@@ -2169,14 +2168,18 @@
           const a = getAcc(tx.toAccount);
           a.balance = r2(a.balance + dTo);
           tx.balToAfter = a.balance;
-          if (!toastMsg) toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
+          if (toastMsg === 'Saved ✓') toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
         }
         db.transactions.unshift(tx);
         db.transactions.sort((a, b) => txSortKey(b).localeCompare(txSortKey(a)));
       }
       resetFormForNext();
-      if (returnTo) switchScreen(returnTo);
-    }, toastMsg);
+      if (returnTo) {
+        if (returnTo === 'history') histState.mode = 'list';
+        switchScreen(returnTo);
+      }
+    }, null);
+    if (toastMsg) toast(toastMsg);
   }
 
   function loadTxIntoForm(tx) {
@@ -2779,7 +2782,11 @@
       if (meta) meta.setAttribute('content', '#0b1120');
     }
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      let swReloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!swReloading) { swReloading = true; location.reload(); }
+      });
+      navigator.serviceWorker.register('./sw.js').then(reg => { reg.update().catch(() => {}); }).catch(() => {});
     }
     $('dateInput').value = todayStr();
     $('timeInput').value = nowTimeStr();

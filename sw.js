@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ag-ledger-shell-v10';
+const CACHE_NAME = 'ag-ledger-shell-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,22 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   // Never intercept Google Apps Script API calls
   if (url.origin !== self.location.origin) return;
+
+  const isDoc = event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+  if (isDoc) {
+    // Network-first for HTML so GitHub Pages updates apply immediately on first open; instant cache fallback when offline
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' }).then(res => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(event.request, copy));
+        }
+        return res;
+      }).catch(() => caches.match(event.request).then(c => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then(cached => {
       const fetchPromise = fetch(event.request).then(res => {
