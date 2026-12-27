@@ -1028,8 +1028,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v11 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v11 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v11 · Not synced yet.');
+      ? 'v12 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v12 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v12 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -1049,34 +1049,61 @@
       redirect: 'follow'
     });
     const data = await res.json();
-    if (!data.ok) throw new Error(data.error || 'Write failed');
+    if (!data.ok) {
+      const err = new Error(data.error || 'Write failed');
+      err.serverError = true;
+      throw err;
+    }
     return data;
   }
 
-  async function flushQueue() {
+  async function flushQueue(manual = false) {
     if (cfg.demo || !cfg.url || !cfg.key || !navigator.onLine || syncing || queue.length === 0) return;
     syncing = true;
+    let syncedCount = 0;
+    let lastErr = '';
     try {
-      while (queue.length > 0) {
-        const item = queue[0];
-        const res = await apiPost(item.payload);
-        queue.shift();
-        saveJson(LS.QUEUE, queue);
-        if (res.accounts) db.accounts = res.accounts;
-        if (res.summary) db.summary = res.summary;
-        if (res.totalTxCount !== undefined) db.totalTxCount = res.totalTxCount;
-        if (res.tx) {
-          const i = db.transactions.findIndex(x => x.id === res.tx.id);
-          if (i >= 0) db.transactions[i] = { ...normalizeTxObj(res.tx), _pending: false };
+      const remaining = [];
+      let networkDown = false;
+      for (let idx = 0; idx < queue.length; idx++) {
+        const item = queue[idx];
+        if (networkDown) { remaining.push(item); continue; }
+        try {
+          const res = await apiPost(item.payload);
+          syncedCount++;
+          if (res.accounts) db.accounts = res.accounts;
+          if (res.summary) db.summary = res.summary;
+          if (res.totalTxCount !== undefined) db.totalTxCount = res.totalTxCount;
+          if (res.tx) {
+            const i = db.transactions.findIndex(x => x.id === res.tx.id);
+            if (i >= 0) db.transactions[i] = { ...normalizeTxObj(res.tx), _pending: false };
+          }
+          saveJson(LS.DATA, db);
+        } catch (err) {
+          const msg = err?.message || 'Sync error';
+          if (err?.serverError && item.payload?.action === 'deleteTx' && /not found/i.test(msg)) {
+            // Row was already deleted in Google Sheets — safe to drop
+            syncedCount++;
+            continue;
+          }
+          item._error = msg;
+          lastErr = msg;
+          remaining.push(item);
+          if (!err?.serverError) networkDown = true;
         }
-        saveJson(LS.DATA, db);
       }
-      cfg.lastSync = new Date().toISOString();
-      saveJson(LS.CFG, cfg);
-      renderAll();
-      toast('Offline queue synced ✓');
-    } catch (err) {
-      console.warn('Queue flush paused:', err);
+      queue = remaining;
+      saveJson(LS.QUEUE, queue);
+      if (syncedCount > 0) {
+        cfg.lastSync = new Date().toISOString();
+        saveJson(LS.CFG, cfg);
+        renderAll();
+      }
+      if (queue.length === 0 && syncedCount > 0) {
+        toast('Offline queue synced ✓');
+      } else if (manual && lastErr) {
+        toast('Queue item error: ' + lastErr);
+      }
     } finally {
       syncing = false;
       updateHeaderIndicators();
@@ -1196,7 +1223,7 @@
       if (res.totalTxCount !== undefined) db.totalTxCount = res.totalTxCount;
       if (res.tx) {
         const idx = db.transactions.findIndex(x => x.id === res.tx.id);
-        if (idx >= 0) db.transactions[idx] = { ...res.tx, _pending: false };
+        if (idx >= 0) db.transactions[idx] = { ...normalizeTxObj(res.tx), _pending: false };
       }
       if (res.miles) db.miles = res.miles;
       if (res.contexts) db.contexts = res.contexts;
@@ -1205,11 +1232,12 @@
       saveJson(LS.CFG, cfg);
       renderAll();
     } catch (err) {
-      // Fall back to offline queue automatically!
+      if (err?.serverError && action === 'deleteTx' && /not found/i.test(err.message || '')) return;
+      qItem._error = err?.message || 'Offline';
       queue.push(qItem);
       saveJson(LS.QUEUE, queue);
       updateHeaderIndicators();
-      toast('Queued for sync (' + err.message + ')');
+      toast('Queued for sync (' + qItem._error + ')');
     }
   }
 
@@ -2372,6 +2400,79 @@
     };
   }
 
+  function describeQueueItem(item) {
+    const p = item?.payload || {};
+    const act = p.action || 'sync';
+    if (p.tx) {
+      const t = p.tx;
+      const lbl = t.type === 'Transfer' ? `${t.fromAccount} → ${t.toAccount}` : fmtLabel(t.subCategory || t.category || t.type);
+      return `${act === 'updateTx' ? 'Update' : 'Add'} · ${lbl} · ${fmtAmt(t.amount, t.currency)} (${normalizeDateStr(t.date)})`;
+    }
+    if (act === 'deleteTx') return `Delete transaction (${String(p.txId || '').slice(0, 8)}…)`;
+    if (act === 'reconcile') return `Reconcile ${p.account || ''} → ${p.actualBalance}`;
+    return act;
+  }
+
+  function openQueueModal() {
+    const renderBody = () => {
+      openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div style="font-size:15px;font-weight:700;">Pending Sync Queue (${queue.length})</div>
+          <button class="pill-btn" id="mClose">✕</button>
+        </div>
+        <div class="muted" style="font-size:12px;margin-bottom:10px;">
+          Items wait here when offline or if Google Sheets rejected a stale edit (e.g. a row manually deleted in the Sheet).
+        </div>
+        <div style="max-height:42vh;overflow-y:auto;margin-bottom:12px;">
+          ${queue.length ? queue.map((item, i) => `
+            <div class="list-item">
+              <div class="li-main">
+                <div class="li-title" style="font-size:12.5px;">${esc(describeQueueItem(item))}</div>
+                ${item._error ? `<div class="li-sub" style="color:var(--err);">Error: ${esc(item._error)}</div>` : `<div class="li-sub">Waiting to sync…</div>`}
+              </div>
+              <button type="button" class="btn-danger" data-qdrop="${i}" style="padding:5px 9px;font-size:11px;flex-shrink:0;">Discard</button>
+            </div>
+          `).join('') : `<div class="muted" style="text-align:center;padding:12px 0;">Queue is empty ✓</div>`}
+        </div>
+        <div class="grid-2">
+          <button id="qRetryBtn" class="btn-primary" style="padding:10px;font-size:13px;" ${queue.length ? '' : 'disabled'}>Retry Sync</button>
+          <button id="qClearBtn" class="btn-danger" style="padding:10px;font-size:13px;" ${queue.length ? '' : 'disabled'}>Clear All</button>
+        </div>
+      `);
+      $('mClose').onclick = closeModal;
+      $('qRetryBtn').onclick = async () => {
+        $('qRetryBtn').textContent = 'Syncing…';
+        await flushQueue(true);
+        if (queue.length === 0) closeModal();
+        else renderBody();
+      };
+      $('qClearBtn').onclick = () => {
+        queue = [];
+        saveJson(LS.QUEUE, queue);
+        updateHeaderIndicators();
+        closeModal();
+        toast('Pending queue cleared ✓');
+        if (!cfg.demo && cfg.url && cfg.key) syncBootstrap(true);
+      };
+      $('modalContent').querySelectorAll('[data-qdrop]').forEach(btn => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.qdrop);
+          queue.splice(i, 1);
+          saveJson(LS.QUEUE, queue);
+          updateHeaderIndicators();
+          if (queue.length === 0) {
+            closeModal();
+            toast('Queue cleared ✓');
+            if (!cfg.demo && cfg.url && cfg.key) syncBootstrap(true);
+          } else {
+            renderBody();
+          }
+        };
+      });
+    };
+    renderBody();
+  }
+
   // =========================================================================
   // NAVIGATION & EVENT WIRING
   // =========================================================================
@@ -2380,6 +2481,7 @@
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'scr-' + name));
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.scr === name));
     renderAll();
+    window.scrollTo(0, 0);
   }
 
   function wireEvents() {
@@ -2397,7 +2499,7 @@
       applyThemeMeta(isDark);
     });
     $('syncBtn').addEventListener('click', () => syncBootstrap(false));
-    $('queueBtn').addEventListener('click', () => flushQueue());
+    $('queueBtn').addEventListener('click', openQueueModal);
     $('goSettingsBtn').addEventListener('click', () => switchScreen('more'));
     $('startDemoBtn').addEventListener('click', () => {
       cfg.demo = true;
