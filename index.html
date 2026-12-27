@@ -309,16 +309,20 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); z-index: 70;
+      position: fixed; left: 0; right: 0; top: var(--vvtop, 0px); height: var(--vvh, 100dvh);
+      background: rgba(2, 6, 23, 0.72); z-index: 70;
       display: none; align-items: flex-end; justify-content: center;
     }
     .modal-backdrop.open { display: flex; }
     .modal-sheet {
       width: 100%; max-width: 520px; background: var(--card);
       border-top-left-radius: 18px; border-top-right-radius: 18px;
-      border-top: 1px solid var(--border); padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
-      max-height: 88vh; overflow-y: auto;
+      border-top: 1px solid var(--border); padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+      max-height: calc(var(--vvh, 100dvh) - 12px);
+      display: flex; flex-direction: column; overflow-y: auto;
     }
+    #accCard { scroll-margin-top: 60px; }
+    #scr-accounts.searching { padding-bottom: 52vh; }
     .hidden { display: none !important; }
     .muted { color: var(--muted); }
     .edit-banner {
@@ -512,7 +516,7 @@
         <div id="cardCapsList"></div>
       </div>
 
-      <div class="card">
+      <div id="accCard" class="card">
         <div class="card-title">
           <span>Accounts · Tap Any to Verify Balance</span>
           <span id="accSummarySgd" class="num" style="color:var(--fg);"></span>
@@ -1028,8 +1032,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v12 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v12 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v12 · Not synced yet.');
+      ? 'v13 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v13 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v13 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -1411,19 +1415,21 @@
     let currChip = 'ALL';
 
     openModal(`
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-shrink:0;">
         <div style="font-size:15px;font-weight:700;">${esc(title)}</div>
         <button class="pill-btn" id="mClose">✕</button>
       </div>
-      <input id="apSearch" type="search" placeholder="Search account name or group..." style="margin-bottom:8px;" autocomplete="off" />
-      <div id="apCurrChips" class="chip-grid" style="margin-bottom:10px;">
-        <button type="button" class="pill-btn active" data-apcurr="ALL">All</button>
-        <button type="button" class="pill-btn" data-apcurr="SGD">SGD</button>
-        <button type="button" class="pill-btn" data-apcurr="MYR">MYR</button>
-        <button type="button" class="pill-btn" data-apcurr="USD">USD</button>
-        <button type="button" class="pill-btn" data-apcurr="OTHERS">Others</button>
+      <div id="apList" style="flex:1 1 auto;min-height:110px;max-height:50vh;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>
+      <div style="flex-shrink:0;border-top:1px solid var(--divider);padding-top:9px;margin-top:8px;">
+        <div id="apCurrChips" class="chip-grid" style="margin-bottom:8px;">
+          <button type="button" class="pill-btn active" data-apcurr="ALL">All</button>
+          <button type="button" class="pill-btn" data-apcurr="SGD">SGD</button>
+          <button type="button" class="pill-btn" data-apcurr="MYR">MYR</button>
+          <button type="button" class="pill-btn" data-apcurr="USD">USD</button>
+          <button type="button" class="pill-btn" data-apcurr="OTHERS">Others</button>
+        </div>
+        <input id="apSearch" type="search" placeholder="Search account name or group..." autocomplete="off" />
       </div>
-      <div id="apList" style="max-height:52vh;overflow-y:auto;"></div>
     `);
 
     $('mClose').onclick = closeModal;
@@ -1457,9 +1463,20 @@
             </div>`;
         }).join('')}
       `).join('') : `<div class="muted" style="text-align:center;padding:18px 0;">No matching accounts.</div>`;
+      $('apList').scrollTop = 0;
     };
 
     $('apSearch').addEventListener('input', renderList);
+    $('apSearch').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        const first = $('apList').querySelector('[data-ap-pick]');
+        if (first) {
+          e.preventDefault();
+          closeModal();
+          onPick(first.dataset.apPick);
+        }
+      }
+    });
     $('apCurrChips').addEventListener('click', e => {
       const b = e.target.closest('[data-apcurr]');
       if (!b) return;
@@ -2650,7 +2667,17 @@
     });
 
     // Accounts & Reconcile
-    $('accSearch').addEventListener('input', renderAccountsScreen);
+    $('accSearch').addEventListener('focus', () => {
+      $('scr-accounts').classList.add('searching');
+      setTimeout(() => $('accCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    });
+    $('accSearch').addEventListener('blur', () => {
+      if (!($('accSearch').value || '').trim()) $('scr-accounts').classList.remove('searching');
+    });
+    $('accSearch').addEventListener('input', () => {
+      $('scr-accounts').classList.toggle('searching', Boolean(($('accSearch').value || '').trim()) || document.activeElement === $('accSearch'));
+      renderAccountsScreen();
+    });
     $('accCurrFilter').addEventListener('click', e => {
       const b = e.target.closest('[data-acurr]');
       if (!b) return;
@@ -2882,6 +2909,15 @@
       document.documentElement.classList.add('dark');
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', '#0b1120');
+    }
+    if (window.visualViewport) {
+      const syncVV = () => {
+        document.documentElement.style.setProperty('--vvh', `${window.visualViewport.height}px`);
+        document.documentElement.style.setProperty('--vvtop', `${window.visualViewport.offsetTop}px`);
+      };
+      syncVV();
+      window.visualViewport.addEventListener('resize', syncVV);
+      window.visualViewport.addEventListener('scroll', syncVV);
     }
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       let swReloading = false;
