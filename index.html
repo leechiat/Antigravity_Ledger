@@ -496,7 +496,10 @@
             <input id="dateInput" type="date" style="padding:6px 5px;font-size:12px;" />
           </div>
           <div>
-            <label class="field-lbl" for="timeInput">Time</label>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:4px;">
+              <label class="field-lbl" for="timeInput" style="margin:0;">Time</label>
+              <button id="nowDtBtn" type="button" style="background:none;border:0;padding:0;color:var(--accent);font-size:10px;font-weight:700;cursor:pointer;line-height:1;" title="Set date &amp; time to now">Now</button>
+            </div>
             <input id="timeInput" type="time" style="padding:6px 4px;font-size:12px;" />
           </div>
         </div>
@@ -843,6 +846,7 @@
     tag: '#CORE',
     tagManual: false,
     fxManual: false,
+    dateTimeManual: false,
     context: ''
   };
 
@@ -1039,8 +1043,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v15 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v15 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v15 · Not synced yet.');
+      ? 'v16 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v16 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v16 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -2100,11 +2104,19 @@
   // =========================================================================
   // FORM SUBMISSION & EDITING
   // =========================================================================
+  function refreshNowDateTime(force = false) {
+    if (!force && (form.editId || form.dateTimeManual)) return;
+    $('dateInput').value = todayStr();
+    $('timeInput').value = nowTimeStr();
+    if (force) form.dateTimeManual = false;
+  }
+
   function resetFormForNext() {
     form.editId = null;
     form.returnScreen = '';
     form.tagManual = false;
     form.fxManual = false;
+    form.dateTimeManual = false;
     $('editBanner').classList.add('hidden');
     $('saveTxBtn').textContent = 'Save Transaction';
     $('amtInput').value = '';
@@ -2216,6 +2228,7 @@
     form.tag = tx.tag || '';
     form.tagManual = true;
     form.fxManual = tx.currency !== 'SGD';
+    form.dateTimeManual = true;
     form.context = tx.context || '';
 
     $('amtInput').value = tx.amount;
@@ -2474,6 +2487,7 @@
     activeScreen = name;
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'scr-' + name));
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.scr === name));
+    if (name === 'log') refreshNowDateTime(false);
     renderAll();
     window.scrollTo(0, 0);
   }
@@ -2585,6 +2599,12 @@
       form.tagManual = false;
       renderCategoryChips();
     });
+    $('dateInput').addEventListener('change', () => { form.dateTimeManual = true; });
+    $('timeInput').addEventListener('change', () => { form.dateTimeManual = true; });
+    $('nowDtBtn').addEventListener('click', () => {
+      refreshNowDateTime(true);
+      toast('Date & time set to now');
+    });
 
     $('saveTxBtn').addEventListener('click', saveCurrentTx);
     $('cancelEditBtn').addEventListener('click', () => {
@@ -2611,6 +2631,7 @@
         if (tpl.subCategory) form.subCategory = tpl.subCategory;
         form.tag = tpl.tag || '';
         form.tagManual = Boolean(tpl.tag);
+        form.dateTimeManual = false;
         form.context = tpl.context || '';
         $('amtInput').value = tpl.amount > 0 ? tpl.amount : '';
         $('noteInput').value = tpl.note || '';
@@ -2868,6 +2889,11 @@
 
     window.addEventListener('online', () => { updateHeaderIndicators(); flushQueue(); });
     window.addEventListener('offline', updateHeaderIndicators);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshNowDateTime(false);
+    });
+    window.addEventListener('focus', () => refreshNowDateTime(false));
+    window.addEventListener('pageshow', () => refreshNowDateTime(false));
   }
 
   // =========================================================================
