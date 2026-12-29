@@ -338,9 +338,31 @@
     #scr-log .amt-input { font-size: 22px; padding: 6px 10px; }
     #scr-log .curr-select { width: 82px; font-size: 13.5px; padding: 6px 4px; }
     #scr-log .hscroll { gap: 5px; padding-bottom: 2px; }
-    #scr-log .acct-chip { min-width: 0; max-width: 140px; padding: 5px 9px; border-radius: 7px; }
-    #scr-log .acct-chip .ac-name { font-size: 11.5px; }
+    #scr-log .acct-chip { min-width: 0; max-width: 146px; padding: 4px 8px; border-radius: 7px; }
+    #scr-log .acct-chip .ac-name { font-size: 11.5px; line-height: 1.2; }
+    #scr-log .acct-chip .ac-sub { font-size: 10px; line-height: 1.2; margin-top: 2px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #scr-log .acct-chip .ac-sub.ok { color: var(--ok); font-weight: 600; }
+    #scr-log .acct-chip .ac-sub.warn { color: var(--warn); font-weight: 600; }
+    #scr-log .acct-chip .ac-sub.full { color: var(--err); font-weight: 700; }
+    #scr-log .acct-chip .ac-sub.neg { color: var(--err); }
     #scr-log .acct-chip .cap-bar { margin-top: 3px; }
+    .cap-pill {
+      display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px;
+      border-radius: 5px; background: var(--ok-soft); color: var(--ok); white-space: nowrap;
+    }
+    .cap-pill.warn { background: var(--warn-soft); color: var(--warn); }
+    .cap-pill.full { background: var(--err-soft); color: var(--err); }
+    .next-blk-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+      font-size: 11px; padding: 5px 8px; border-radius: 6px; margin-top: 5px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .next-blk-bar b { color: var(--accent); }
+    .miles-hero {
+      padding: 12px; border-radius: 9px; margin-bottom: 10px;
+      background: var(--accent-soft); border: 1px solid var(--accent);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
     #scr-log .chip-grid { gap: 5px; }
     #scr-log .chip { padding: 5px 9px; font-size: 11.5px; }
     #scr-log .chip.tag { padding: 4px 7px; font-size: 10.5px; }
@@ -522,32 +544,59 @@
       </div>
     </section>
 
-    <!-- ==================== SCREEN 3: ACCOUNTS & CAPS ==================== -->
+    <!-- ==================== SCREEN 3: ACCOUNTS & MILES ==================== -->
     <section id="scr-accounts" class="screen">
-      <div id="accBalanceSummary"></div>
-
-      <div class="card">
-        <div class="card-title">
-          <span>4 mpd Card Bonus Caps (Current Cycle)</span>
-          <span id="capCycleLbl">Live</span>
-        </div>
-        <div id="cardCapsList"></div>
+      <div class="seg seg-2" id="accModeSeg">
+        <button data-amode="balances" class="active neu">Balances</button>
+        <button data-amode="miles" class="neu">Miles &amp; Caps</button>
       </div>
 
-      <div id="accCard" class="card">
-        <div class="card-title">
-          <span>Accounts · Tap Any to Verify Balance</span>
-          <span id="accSummarySgd" class="num" style="color:var(--fg);"></span>
+      <div id="accBalancesView">
+        <div id="accBalanceSummary"></div>
+
+        <div id="accCard" class="card">
+          <div class="card-title">
+            <span>Accounts · Tap Any to Verify Balance</span>
+            <span id="accSummarySgd" class="num" style="color:var(--fg);"></span>
+          </div>
+          <input id="accSearch" type="search" placeholder="Search account..." style="margin-bottom:8px;" />
+          <div id="accCurrFilter" class="chip-grid" style="margin-bottom:8px;">
+            <button type="button" class="pill-btn active" data-acurr="ALL">All</button>
+            <button type="button" class="pill-btn" data-acurr="SGD">SGD</button>
+            <button type="button" class="pill-btn" data-acurr="MYR">MYR</button>
+            <button type="button" class="pill-btn" data-acurr="USD">USD</button>
+            <button type="button" class="pill-btn" data-acurr="OTHERS">Others</button>
+          </div>
+          <div id="accList"></div>
         </div>
-        <input id="accSearch" type="search" placeholder="Search account..." style="margin-bottom:8px;" />
-        <div id="accCurrFilter" class="chip-grid" style="margin-bottom:8px;">
-          <button type="button" class="pill-btn active" data-acurr="ALL">All</button>
-          <button type="button" class="pill-btn" data-acurr="SGD">SGD</button>
-          <button type="button" class="pill-btn" data-acurr="MYR">MYR</button>
-          <button type="button" class="pill-btn" data-acurr="USD">USD</button>
-          <button type="button" class="pill-btn" data-acurr="OTHERS">Others</button>
+      </div>
+
+      <div id="accMilesView" class="hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>Cash to Set Aside (SG Credit Cards)</span>
+            <span id="ccSetAsideTotal" class="num" style="color:var(--ok);font-size:13px;">S$0.00</span>
+          </div>
+          <div id="ccSetAsideList"></div>
         </div>
-        <div id="accList"></div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>4 mpd Bonus Caps &amp; Next 10k Block</span>
+            <span id="capCycleLbl">Live</span>
+          </div>
+          <div id="cardCapsList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>KrisFlyer Miles Vault</span>
+            <span id="milesTotalBadge" class="num" style="color:var(--ok);font-size:13px;">0 mi</span>
+          </div>
+          <div id="milesHeroBox"></div>
+          <div id="milesForm"></div>
+          <button id="saveMilesBtn" class="btn-primary" style="margin-top:10px;padding:10px;font-size:13px;">Save Miles Snapshot</button>
+        </div>
       </div>
     </section>
 
@@ -624,17 +673,8 @@
       </div>
     </section>
 
-    <!-- ==================== SCREEN 5: MORE (MILES & SETTINGS) ==================== -->
+    <!-- ==================== SCREEN 5: MORE (SETTINGS & CONTEXTS) ==================== -->
     <section id="scr-more" class="screen">
-      <div class="card">
-        <div class="card-title">
-          <span>Miles Vault</span>
-          <span id="milesTotalBadge" class="num" style="color:var(--ok);font-size:13px;">0 mi</span>
-        </div>
-        <div id="milesForm"></div>
-        <button id="saveMilesBtn" class="btn-primary" style="margin-top:10px;padding:10px;font-size:13px;">Save Miles Snapshot</button>
-      </div>
-
       <div class="card">
         <div class="card-title">
           <span>Manage Trips &amp; Contexts</span>
@@ -756,14 +796,15 @@
 
   // Card Bonus Cap Rules (matched to your 5 SG miles cards)
   const CAP_RULES = [
-    { id: 'ls_food', label: 'Lady Solitaire · Food', acct: 'Lady Solitaire', cap: 750, cycle: 'cal', filter: t => t.category === 'Food' },
-    { id: 'ls_trv', label: 'Lady Solitaire · Travel', acct: 'Lady Solitaire', cap: 750, cycle: 'cal', filter: t => t.category === 'Travel' },
-    { id: 'uob_din', label: 'UOB Plat · Dining', acct: 'UOB Platinum', cap: 600, cycle: 'cal', filter: t => t.subCategory === 'Dining_Out' },
-    { id: 'uob_onl', label: 'UOB Plat · Non-Dining', acct: 'UOB Platinum', cap: 600, cycle: 'cal', filter: t => t.subCategory !== 'Dining_Out' },
-    { id: 'crmc', label: 'Citi Rewards (9th–8th)', acct: 'Citi Rewards', cap: 1000, cycle: '9th', filter: () => true },
-    { id: 'dbsw', label: 'DBS Woman · Online', acct: 'DBS Woman', cap: 1000, cycle: 'cal', filter: () => true },
-    { id: 'hsbc', label: 'HSBC Revolution', acct: 'HSBC Revolution', cap: 1000, cycle: 'cal', filter: () => true }
+    { id: 'ls_food', label: 'Lady Solitaire · Food', short: 'Food', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', filter: t => t.category === 'Food' },
+    { id: 'ls_trv',  label: 'Lady Solitaire · Travel', short: 'Trv', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', filter: t => t.category === 'Travel' },
+    { id: 'uob_din', label: 'UOB Plat · Dining', short: 'Din', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', filter: t => t.subCategory === 'Dining_Out' },
+    { id: 'uob_onl', label: 'UOB Plat · Non-Dining', short: 'Onl', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', filter: t => t.subCategory !== 'Dining_Out' },
+    { id: 'crmc',    label: 'Citi Rewards (9th–8th)', short: 'Cap', acct: 'Citi Rewards', program: 'CRMC', cap: 1000, cycle: '9th', filter: () => true },
+    { id: 'dbsw',    label: 'DBS Woman · Online', short: 'Cap', acct: 'DBS Woman', program: 'DBS', cap: 1000, cycle: 'cal', filter: () => true },
+    { id: 'hsbc',    label: 'HSBC Revolution', short: 'Cap', acct: 'HSBC Revolution', program: 'HSBC', cap: 1000, cycle: 'cal', filter: () => true }
   ];
+  const MILES_MPD = { UOB: 4.0, CRMC: 4.0, DBS: 4.0, HSBC: 10 / 3 };
 
   // Generic Demo Dataset (zero real personal net worth stored in static repo!)
   function makeDemoData() {
@@ -1004,8 +1045,86 @@
         if (t.date < st || t.date > en) continue;
         if (rule.filter(t)) spent += Number(t.sgdAmount) || 0;
       }
-      return { ...rule, spent: r2(spent), pct: Math.min(100, (spent / rule.cap) * 100), range: `${st.slice(5)} → ${en.slice(5)}` };
+      const spentR = r2(spent);
+      const rem = r2(rule.cap - spentR);
+      return { ...rule, spent: spentR, rem, pct: Math.min(100, (spentR / rule.cap) * 100), over: spentR > rule.cap, range: `${st.slice(5)} → ${en.slice(5)}` };
     });
+  }
+
+  function computeMilesStats() {
+    const miles = db?.miles || [];
+    let kfTotal = 0;
+    const byProgram = {};
+    const rows = miles.map((m, idx) => {
+      const raw = Number(m.raw) || 0;
+      const eq = m.op === 'div' ? (raw / (m.factor || 1)) : (raw * (m.factor || 1));
+      const isBase = m.program === 'KrisFlyer Base';
+      const red = isBase ? Math.round(eq) : Math.floor(eq / 10000) * 10000;
+      const residue = isBase ? 0 : Math.max(0, eq - red);
+      const needed = isBase ? 0 : Math.max(0, 10000 - residue);
+      const mpd = MILES_MPD[m.program] || 4.0;
+      const spendToNext = isBase ? 0 : Math.floor(needed / mpd);
+      const pct = isBase ? 100 : Math.min(100, (residue / 10000) * 100);
+      kfTotal += red;
+      const item = { ...m, idx, raw, eq, isBase, red, residue, needed, mpd, spendToNext, pct };
+      byProgram[m.program] = item;
+      return item;
+    });
+    return { kfTotal, rows, byProgram };
+  }
+
+  function fmtCompactBal(val, curr = 'SGD') {
+    const n = Number(val) || 0;
+    const abs = Math.abs(n);
+    const sym = { SGD:'S$', USD:'US$', MYR:'RM', JPY:'¥', EUR:'€', GBP:'£', CNY:'¥', TWD:'NT$', AUD:'A$', THB:'฿', KRW:'₩', IDR:'Rp' }[curr] || (curr + ' ');
+    const dec = (curr === 'JPY' || curr === 'KRW' || curr === 'IDR' || abs >= 1000) ? 0 : 2;
+    return `${n < 0 ? '−' : ''}${sym}${abs.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+  }
+
+  function fmtCapRemText(c, includeShort) {
+    const pre = includeShort && c.short && c.short !== 'Cap' ? `${c.short} ` : '';
+    if (c.rem < 0) return `${pre}Over +S$${Math.ceil(Math.abs(c.rem)).toLocaleString()}`;
+    return `${pre}S$${Math.floor(c.rem).toLocaleString()} left`;
+  }
+
+  function pickCapDisplayForAcct(acctName, caps) {
+    const list = caps.filter(c => c.acct === acctName);
+    if (!list.length) return null;
+    if (list.length === 1) {
+      const c = list[0];
+      const cls = c.over || c.pct >= 95 ? 'full' : c.pct >= 75 ? 'warn' : 'ok';
+      return {
+        text: fmtCapRemText(c, false),
+        pill: fmtCapRemText(c, false),
+        pct: c.pct,
+        cls,
+        title: `${c.label}: S$${c.spent.toFixed(0)} / S$${c.cap} (${c.range})`
+      };
+    }
+    // Split-cap card (Lady Solitaire / UOB Platinum): match current form category/subCategory live
+    const probe = { category: form.category, subCategory: form.subCategory };
+    const matched = list.find(c => c.filter(probe));
+    if (matched) {
+      const cls = matched.over || matched.pct >= 95 ? 'full' : matched.pct >= 75 ? 'warn' : 'ok';
+      return {
+        text: fmtCapRemText(matched, true),
+        pill: fmtCapRemText(matched, true),
+        pct: matched.pct,
+        cls,
+        title: list.map(x => `${x.label}: S$${x.spent.toFixed(0)}/${x.cap}`).join(' · ')
+      };
+    }
+    // Fallback (e.g. non-Food/Travel category on Lady Solitaire): show both buckets compactly
+    const worst = list.reduce((a, b) => (b.pct > a.pct ? b : a), list[0]);
+    const cls = worst.over || worst.pct >= 95 ? 'full' : worst.pct >= 75 ? 'warn' : 'ok';
+    const compactBoth = list.map(x => `${x.short[0]}:${x.rem < 0 ? '0' : Math.floor(x.rem)}`).join(' · ');
+    return {
+      text: compactBoth,
+      pill: list.map(x => `${x.short} S$${Math.max(0, Math.floor(x.rem))}`).join(' · '),
+      pct: worst.pct,
+      cls,
+      title: list.map(x => `${x.label}: S$${x.spent.toFixed(0)}/${x.cap}`).join(' · ')
+    };
   }
 
   // =========================================================================
@@ -1043,8 +1162,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v16 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v16 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v16 · Not synced yet.');
+      ? 'v17 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v17 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v17 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -1372,28 +1491,42 @@
     const accs = (db?.accounts || []).filter(a => a.active);
     const pinned = accs.filter(a => a.pinned);
     const caps = computeCardCaps();
-    const capByAcct = {};
-    caps.forEach(c => {
-      if (!capByAcct[c.acct] || c.pct > capByAcct[c.acct].pct) capByAcct[c.acct] = c;
-    });
 
     const buildChips = (selectedName, which) => pinned.map(a => {
-      const cap = capByAcct[a.name];
-      const fillCls = cap ? (cap.pct >= 95 ? 'full' : cap.pct >= 75 ? 'warn' : '') : '';
+      const capInfo = pickCapDisplayForAcct(a.name, caps);
+      if (capInfo) {
+        const barCls = capInfo.cls === 'full' ? 'full' : capInfo.cls === 'warn' ? 'warn' : '';
+        return `
+          <button type="button" class="acct-chip ${a.name === selectedName ? 'active' : ''}" data-which="${which}" data-acct="${esc(a.name)}" title="${esc(capInfo.title)}">
+            <div class="ac-name">${esc(a.name)}</div>
+            <div class="ac-sub num ${capInfo.cls}">${esc(capInfo.text)}</div>
+            <div class="cap-bar"><div class="cap-fill ${barCls}" style="width:${capInfo.pct}%"></div></div>
+          </button>`;
+      }
+      const negCls = a.balance < 0 ? 'neg' : '';
       return `
         <button type="button" class="acct-chip ${a.name === selectedName ? 'active' : ''}" data-which="${which}" data-acct="${esc(a.name)}">
           <div class="ac-name">${esc(a.name)}</div>
-          ${cap ? `<div class="cap-bar" title="${esc(cap.label)}: S$${cap.spent}/${cap.cap}"><div class="cap-fill ${fillCls}" style="width:${cap.pct}%"></div></div>` : ''}
+          <div class="ac-sub num ${negCls}">${fmtCompactBal(a.balance, a.currency)}</div>
         </button>`;
     }).join('');
 
-    const renderBtnInner = (acc) => acc ? `
-      <span style="display:flex;align-items:center;gap:6px;min-width:0;">
-        <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(acc.name)}</span>
-        <span class="badge">${esc(acc.currency)}</span>
-        <span class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(getDisplayGroup(acc))}</span>
-      </span>
-      <span class="muted" style="flex-shrink:0;">▾</span>` : `<span class="muted">Select account…</span><span class="muted">▾</span>`;
+    const renderBtnInner = (acc) => {
+      if (!acc) return `<span class="muted">Select account…</span><span class="muted">▾</span>`;
+      const capInfo = pickCapDisplayForAcct(acc.name, caps);
+      const pillCls = capInfo ? (capInfo.cls === 'full' ? 'full' : capInfo.cls === 'warn' ? 'warn' : '') : '';
+      return `
+        <span style="display:flex;align-items:center;gap:5px;min-width:0;flex:1;">
+          <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(acc.name)}</span>
+          ${capInfo
+            ? `<span class="cap-pill num ${pillCls}" title="${esc(capInfo.title)}">${esc(capInfo.pill)}</span>`
+            : `<span class="badge">${esc(acc.currency)}</span>`}
+        </span>
+        <span style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+          <span class="num" style="font-size:12px;font-weight:700;color:${acc.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(acc.balance, acc.currency)}</span>
+          <span class="muted">▾</span>
+        </span>`;
+    };
 
     const showFrom = form.type === 'Expense' || form.type === 'Transfer';
     const showTo = form.type === 'Income' || form.type === 'Transfer';
@@ -1418,6 +1551,7 @@
       ? (form.type === 'Transfer' ? 'Select From Account' : 'Pay From Account')
       : (form.type === 'Transfer' ? 'Select To Account' : 'Deposit Into Account');
     let currChip = 'ALL';
+    const caps = computeCardCaps();
 
     openModal(`
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-shrink:0;">
@@ -1452,6 +1586,14 @@
         <div style="font-size:11px;font-weight:700;color:var(--accent);margin:8px 0 4px;">${esc(g)}</div>
         ${list.map(a => {
           const isSel = a.name === selectedName;
+          const acctCaps = caps.filter(c => c.acct === a.name);
+          const capsHtml = acctCaps.length ? `
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
+              ${acctCaps.map(c => {
+                const pCls = c.over || c.pct >= 95 ? 'full' : c.pct >= 75 ? 'warn' : '';
+                return `<span class="cap-pill num ${pCls}">${esc(fmtCapRemText(c, acctCaps.length > 1))}</span>`;
+              }).join('')}
+            </div>` : '';
           return `
             <div class="list-item" style="cursor:pointer;padding:9px 8px;border-radius:10px;${isSel ? 'background:var(--accent-soft);' : ''}" data-ap-pick="${esc(a.name)}">
               <div class="li-main">
@@ -1460,7 +1602,8 @@
                   <span class="badge">${esc(a.currency)}</span>
                   ${isSel ? `<span class="badge ctx">Selected</span>` : ''}
                 </div>
-                ${a.notes ? `<div class="li-sub">${esc(a.notes)}</div>` : ''}
+                ${capsHtml}
+                ${!capsHtml && a.notes ? `<div class="li-sub">${esc(a.notes)}</div>` : ''}
               </div>
               <div class="li-right num">
                 <div style="font-weight:700;color:${a.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(a.balance, a.currency)}</div>
@@ -1593,19 +1736,87 @@
     return `${n < 0 ? '−' : ''}S$${abs.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
   }
 
-  function renderAccountsScreen() {
-    const caps = computeCardCaps();
-    $('cardCapsList').innerHTML = caps.map(c => {
-      const cls = c.pct >= 95 ? 'full' : c.pct >= 75 ? 'warn' : '';
+  let accViewMode = 'balances';
+
+  function parseDueBadge(notes) {
+    const s = String(notes || '');
+    const m = s.match(/Due\s+[^·|,;]+/i);
+    return m ? m[0].trim() : '';
+  }
+
+  function renderMilesCapsView() {
+    const activeAll = (db?.accounts || []).filter(a => a.active);
+    const sgCards = activeAll.filter(a => getDisplayGroup(a) === 'Credit Cards' && a.currency === 'SGD');
+    const owedCards = sgCards.filter(a => a.balance < -0.005).sort((a, b) => a.balance - b.balance);
+    const creditCards = sgCards.filter(a => a.balance > 0.005);
+    const setAsideTot = r2(owedCards.reduce((s, a) => s + Math.abs(a.balance), 0));
+
+    $('ccSetAsideTotal').textContent = fmtAmt(setAsideTot, 'SGD');
+    $('ccSetAsideList').innerHTML = (owedCards.length ? owedCards.map(a => {
+      const due = parseDueBadge(a.notes);
       return `
-        <div style="margin-bottom:9px;">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
-            <span style="font-weight:600;">${esc(c.label)}</span>
-            <span class="num"><b style="color:${cls === 'full' ? 'var(--err)' : cls === 'warn' ? 'var(--warn)' : 'var(--fg)'}">S$${c.spent.toFixed(0)}</b> / S$${c.cap}</span>
+        <div class="list-item" style="cursor:pointer;" data-reconcile="${esc(a.name)}">
+          <div class="li-main">
+            <div class="li-title">
+              <span>${esc(a.name)}</span>
+              ${due ? `<span class="badge">${esc(due)}</span>` : ''}
+            </div>
+            ${a.notes ? `<div class="li-sub">${esc(a.notes)}</div>` : ''}
           </div>
-          <div class="cap-bar" style="height:6px;"><div class="cap-fill ${cls}" style="width:${c.pct}%"></div></div>
+          <div class="li-right num">
+            <div style="font-weight:700;color:var(--err);">${fmtAmt(Math.abs(a.balance), 'SGD')}</div>
+            <div class="li-sub">Set aside</div>
+          </div>
+        </div>`;
+    }).join('') : `<div class="muted" style="font-size:12px;padding:6px 0;">All SG credit cards settled (S$0.00 due) ✓</div>`)
+    + (creditCards.length ? `
+      <div class="muted" style="font-size:11px;margin-top:7px;padding-top:6px;border-top:1px solid var(--divider);">
+        Positive credit (not offset): ${creditCards.map(a => `${esc(a.name)} +${fmtAmt(a.balance, 'SGD')}`).join(' · ')}
+      </div>` : '');
+
+    const caps = computeCardCaps();
+    const milesStats = computeMilesStats();
+    const progGroups = ['UOB', 'CRMC', 'DBS', 'HSBC'];
+    $('cardCapsList').innerHTML = progGroups.map((prog, gIdx) => {
+      const grpCaps = caps.filter(c => c.program === prog);
+      if (!grpCaps.length) return '';
+      const ms = milesStats.byProgram[prog];
+      const nextBlkHtml = ms ? `
+        <div class="next-blk-bar num">
+          <span>${prog === 'UOB' ? 'UOB Pool (Shared)' : prog} → Next 10k Block (${Math.floor(ms.needed).toLocaleString()} mi @ ${ms.mpd.toFixed(2)} mpd)</span>
+          <b>S$${ms.spendToNext.toLocaleString()} spend</b>
+        </div>` : '';
+      return `
+        <div style="${gIdx > 0 ? 'margin-top:12px;padding-top:10px;border-top:1px solid var(--divider);' : ''}">
+          ${grpCaps.map(c => {
+            const cls = c.over || c.pct >= 95 ? 'full' : c.pct >= 75 ? 'warn' : '';
+            return `
+              <div style="margin-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;margin-bottom:3px;flex-wrap:wrap;">
+                  <span style="font-weight:600;">${esc(c.label)}</span>
+                  <span class="num" style="display:flex;align-items:center;gap:6px;">
+                    <span><b style="color:${cls === 'full' ? 'var(--err)' : cls === 'warn' ? 'var(--warn)' : 'var(--fg)'}">S$${c.spent.toFixed(0)}</b> / S$${c.cap}</span>
+                    <span class="cap-pill ${cls}">${esc(fmtCapRemText(c, false))}</span>
+                  </span>
+                </div>
+                <div class="cap-bar" style="height:6px;"><div class="cap-fill ${cls}" style="width:${c.pct}%"></div></div>
+              </div>`;
+          }).join('')}
+          ${nextBlkHtml}
         </div>`;
     }).join('');
+
+    renderMilesScreen(milesStats);
+  }
+
+  function renderAccountsScreen() {
+    document.querySelectorAll('#accModeSeg button').forEach(b => b.classList.toggle('active', b.dataset.amode === accViewMode));
+    $('accBalancesView').classList.toggle('hidden', accViewMode !== 'balances');
+    $('accMilesView').classList.toggle('hidden', accViewMode !== 'miles');
+    if (accViewMode === 'miles') {
+      renderMilesCapsView();
+      return;
+    }
 
     const activeAll = (db?.accounts || []).filter(a => a.active);
     const bucketSum = { Cash: 0, 'Credit Cards': 0, 'Tenant Deposits': 0, Investments: 0, 'Locked / Illiquid': 0 };
@@ -2036,24 +2247,38 @@
     }).join('') : `<div class="muted" style="padding:18px 0;text-align:center;">${isFiltered ? 'No transactions match this filter.' : 'No transactions yet.'}</div>`;
   }
 
-  function renderMilesScreen() {
-    const miles = db?.miles || [];
-    let kfTotal = 0;
-    const rowsHtml = miles.map((m, i) => {
-      const eq = m.op === 'div' ? (m.raw / (m.factor || 1)) : (m.raw * (m.factor || 1));
-      const red = m.program === 'KrisFlyer Base' ? Math.round(eq) : Math.floor(eq / 10000) * 10000;
-      kfTotal += red;
-      return `
-        <div class="list-item">
-          <div class="li-main">
-            <div class="li-title">${esc(m.program)}</div>
-            <div class="li-sub num">Eq: ${Math.round(eq).toLocaleString()} mi · Redeemable: ${red.toLocaleString()} mi</div>
+  function renderMilesScreen(statsArg) {
+    const stats = statsArg || computeMilesStats();
+    $('milesTotalBadge').textContent = `${stats.kfTotal.toLocaleString()} KF mi`;
+    $('milesHeroBox').innerHTML = `
+      <div class="miles-hero">
+        <div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);">Total Available KrisFlyer</div>
+          <div class="num" style="font-size:22px;font-weight:800;color:var(--accent);margin-top:2px;">${stats.kfTotal.toLocaleString()} mi</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">Base + 10k transfer blocks (UOB · CRMC · DBS · HSBC)</div>
+        </div>
+      </div>`;
+    $('milesForm').innerHTML = stats.rows.map(m => {
+      const progHtml = !m.isBase ? `
+        <div style="margin-top:5px;">
+          <div class="cap-bar" style="height:4px;margin-top:0;"><div class="cap-fill" style="width:${m.pct}%;background:var(--accent);"></div></div>
+          <div class="li-sub num" style="margin-top:3px;">
+            Residue ${Math.floor(m.residue).toLocaleString()} mi (${m.pct.toFixed(0)}%) · Need ${Math.floor(m.needed).toLocaleString()} mi · <b style="color:var(--accent);">S$${m.spendToNext.toLocaleString()}</b> @ ${m.mpd.toFixed(2)} mpd
           </div>
-          <input type="number" inputmode="numeric" class="num" style="width:110px;text-align:right;padding:7px 8px;" data-miles-idx="${i}" value="${m.raw}" />
+        </div>` : '';
+      return `
+        <div class="list-item" style="align-items:flex-start;">
+          <div class="li-main">
+            <div class="li-title">
+              <span>${esc(m.program)}</span>
+              <span class="badge ctx num">${m.red.toLocaleString()} ready</span>
+            </div>
+            <div class="li-sub num">Eq: ${Math.round(m.eq).toLocaleString()} mi${m.op === 'div' ? ` (÷ ${Number(m.factor).toFixed(2).replace(/\.00$/, '')})` : (m.factor !== 1 ? ` (× ${m.factor})` : '')}</div>
+            ${progHtml}
+          </div>
+          <input type="number" inputmode="numeric" class="num" style="width:96px;text-align:right;padding:6px 7px;flex-shrink:0;" data-miles-idx="${m.idx}" value="${m.raw}" />
         </div>`;
     }).join('');
-    $('milesTotalBadge').textContent = `${kfTotal.toLocaleString()} KF mi`;
-    $('milesForm').innerHTML = rowsHtml;
   }
 
   function renderContextsManager() {
@@ -2098,7 +2323,7 @@
     if (activeScreen === 'templates') renderTemplates();
     if (activeScreen === 'accounts') renderAccountsScreen();
     if (activeScreen === 'history') renderHistoryScreen();
-    if (activeScreen === 'more') { renderMilesScreen(); renderContextsManager(); }
+    if (activeScreen === 'more') renderContextsManager();
   }
 
   // =========================================================================
@@ -2581,12 +2806,14 @@
       form.subCategory = CATEGORIES[form.type][form.category][0];
       form.tagManual = false;
       renderCategoryChips();
+      renderAccountPickers();
     });
     $('subChips').addEventListener('click', e => {
       const b = e.target.closest('[data-sub]'); if (!b) return;
       form.subCategory = b.dataset.sub;
       form.tagManual = false;
       renderCategoryChips();
+      renderAccountPickers();
     });
     $('tagChips').addEventListener('click', e => {
       const b = e.target.closest('[data-tag]'); if (!b) return;
@@ -2665,6 +2892,15 @@
     });
 
     // Accounts & Reconcile
+    document.querySelectorAll('#accModeSeg button').forEach(b => b.addEventListener('click', () => {
+      accViewMode = b.dataset.amode;
+      renderAccountsScreen();
+      window.scrollTo(0, 0);
+    }));
+    $('ccSetAsideList').addEventListener('click', e => {
+      const row = e.target.closest('[data-reconcile]');
+      if (row) openReconcileModal(row.dataset.reconcile);
+    });
     $('accSearch').addEventListener('focus', () => {
       $('scr-accounts').classList.add('searching');
       setTimeout(() => $('accCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
