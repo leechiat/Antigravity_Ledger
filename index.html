@@ -597,6 +597,12 @@
           <div id="milesForm"></div>
           <button id="saveMilesBtn" class="btn-primary" style="margin-top:10px;padding:10px;font-size:13px;">Save Miles Snapshot</button>
         </div>
+
+        <div class="card" style="padding:9px 11px;font-size:11px;line-height:1.45;color:var(--muted);">
+          <div style="color:var(--fg);font-weight:600;margin-bottom:2px;">Est. Annual Run-Rate: <span class="num" style="color:var(--accent);">~90k – 108k KF mi/yr</span></div>
+          <div>~3.3 mpd blended across ~S$31k–S$35k/yr miles-card spend (net of ~5% rounding/MCC friction; lower = personal only, upper = incl. split bills).</div>
+          <div style="margin-top:3px;"><b style="color:var(--fg);">2026 Mix:</b> Citi Rewards <b style="color:var(--fg);">~30–33k</b> · Lady's Solitaire <b style="color:var(--fg);">~29–33k</b> · DBS Woman's <b style="color:var(--fg);">~20–28k</b> · UOB PPV <b style="color:var(--fg);">~15k</b> · HSBC Rev <b style="color:var(--fg);">~7k</b></div>
+        </div>
       </div>
     </section>
 
@@ -1162,8 +1168,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v17 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v17 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v17 · Not synced yet.');
+      ? 'v18 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v18 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v18 · Not synced yet.');
   }
 
   async function apiGet(action) {
