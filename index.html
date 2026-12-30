@@ -802,13 +802,13 @@
 
   // Card Bonus Cap Rules (matched to your 5 SG miles cards)
   const CAP_RULES = [
-    { id: 'ls_food', label: 'Lady Solitaire · Food', short: 'Food', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', filter: t => t.category === 'Food' },
-    { id: 'ls_trv',  label: 'Lady Solitaire · Travel', short: 'Trv', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', filter: t => t.category === 'Travel' },
-    { id: 'uob_din', label: 'UOB Plat · Dining', short: 'Din', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', filter: t => t.subCategory === 'Dining_Out' },
-    { id: 'uob_onl', label: 'UOB Plat · Non-Dining', short: 'Onl', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', filter: t => t.subCategory !== 'Dining_Out' },
-    { id: 'crmc',    label: 'Citi Rewards (9th–8th)', short: 'Cap', acct: 'Citi Rewards', program: 'CRMC', cap: 1000, cycle: '9th', filter: () => true },
-    { id: 'dbsw',    label: 'DBS Woman · Online', short: 'Cap', acct: 'DBS Woman', program: 'DBS', cap: 1000, cycle: 'cal', filter: () => true },
-    { id: 'hsbc',    label: 'HSBC Revolution', short: 'Cap', acct: 'HSBC Revolution', program: 'HSBC', cap: 1000, cycle: 'cal', filter: () => true }
+    { id: 'ls_food', label: 'Lady Solitaire · Food', short: 'Food', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', round: 'mo5', filter: t => t.category === 'Food' },
+    { id: 'ls_trv',  label: 'Lady Solitaire · Travel', short: 'Trv', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', round: 'mo5', filter: t => t.category === 'Travel' },
+    { id: 'uob_din', label: 'UOB Plat · Dining', short: 'Din', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', round: 'tx5', filter: t => t.subCategory === 'Dining_Out' },
+    { id: 'uob_onl', label: 'UOB Plat · Non-Dining', short: 'Onl', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', round: 'tx5', filter: t => t.subCategory !== 'Dining_Out' },
+    { id: 'crmc',    label: 'Citi Rewards (9th–8th)', short: 'Cap', acct: 'Citi Rewards', program: 'CRMC', cap: 1000, cycle: '9th', round: 'none', filter: () => true },
+    { id: 'dbsw',    label: 'DBS Woman · Online', short: 'Cap', acct: 'DBS Woman', program: 'DBS', cap: 1000, cycle: 'cal', round: 'none', filter: () => true },
+    { id: 'hsbc',    label: 'HSBC Revolution', short: 'Cap', acct: 'HSBC Revolution', program: 'HSBC', cap: 1000, cycle: 'cal', round: 'none', filter: () => true }
   ];
   const MILES_MPD = { UOB: 4.0, CRMC: 4.0, DBS: 4.0, HSBC: 10 / 3 };
 
@@ -1045,15 +1045,19 @@
     return CAP_RULES.map(rule => {
       const st = rule.cycle === '9th' ? c9Start : calStart;
       const en = rule.cycle === '9th' ? c9End : calEnd;
-      let spent = 0;
+      let rawSpent = 0, qualSpent = 0;
       for (const t of txs) {
         if (t.type !== 'Expense' || t.fromAccount !== rule.acct) continue;
         if (t.date < st || t.date > en) continue;
-        if (rule.filter(t)) spent += Number(t.sgdAmount) || 0;
+        if (rule.filter(t)) {
+          const amt = Math.max(0, Number(t.sgdAmount) || 0);
+          rawSpent += amt;
+          qualSpent += (rule.round === 'tx5') ? (Math.floor(amt / 5) * 5) : amt;
+        }
       }
-      const spentR = r2(spent);
+      const spentR = rule.round === 'mo5' ? (Math.floor(rawSpent / 5) * 5) : r2(qualSpent);
       const rem = r2(rule.cap - spentR);
-      return { ...rule, spent: spentR, rem, pct: Math.min(100, (spentR / rule.cap) * 100), over: spentR > rule.cap, range: `${st.slice(5)} → ${en.slice(5)}` };
+      return { ...rule, spent: spentR, rawSpent: r2(rawSpent), rem, pct: Math.min(100, (spentR / rule.cap) * 100), over: spentR > rule.cap, range: `${st.slice(5)} → ${en.slice(5)}` };
     });
   }
 
@@ -1168,8 +1172,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v18 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v18 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v18 · Not synced yet.');
+      ? 'v19 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v19 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v19 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -1796,10 +1800,11 @@
         <div style="${gIdx > 0 ? 'margin-top:12px;padding-top:10px;border-top:1px solid var(--divider);' : ''}">
           ${grpCaps.map(c => {
             const cls = c.over || c.pct >= 95 ? 'full' : c.pct >= 75 ? 'warn' : '';
+            const rndTag = c.round === 'tx5' ? ' <span class="badge" style="font-size:9px;">S$5/tx</span>' : (c.round === 'mo5' ? ' <span class="badge" style="font-size:9px;">S$5/mo</span>' : '');
             return `
               <div style="margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;margin-bottom:3px;flex-wrap:wrap;">
-                  <span style="font-weight:600;">${esc(c.label)}</span>
+                  <span style="font-weight:600;">${esc(c.label)}${rndTag}</span>
                   <span class="num" style="display:flex;align-items:center;gap:6px;">
                     <span><b style="color:${cls === 'full' ? 'var(--err)' : cls === 'warn' ? 'var(--warn)' : 'var(--fg)'}">S$${c.spent.toFixed(0)}</b> / S$${c.cap}</span>
                     <span class="cap-pill ${cls}">${esc(fmtCapRemText(c, false))}</span>
