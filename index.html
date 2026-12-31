@@ -801,11 +801,17 @@
   };
 
   // Card Bonus Cap Rules (matched to your 5 SG miles cards)
+  const isUobOnlineTx = t => {
+    const n = String(t.note || '').toLowerCase();
+    if (/(contactless|paywave|gpay|google pay|apple pay|simplygo|\btap\b)/.test(n)) return false;
+    if (/(online|shopee|lazada|amazon|redmart|qoo10|grabfood|foodpanda|deliveroo|klook|agoda|trip\.com)/.test(n)) return true;
+    return t.subCategory !== 'Dining_Out';
+  };
   const CAP_RULES = [
-    { id: 'ls_food', label: 'Lady Solitaire · Food', short: 'Food', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', round: 'mo5', filter: t => t.category === 'Food' },
-    { id: 'ls_trv',  label: 'Lady Solitaire · Travel', short: 'Trv', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', round: 'mo5', filter: t => t.category === 'Travel' },
-    { id: 'uob_din', label: 'UOB Plat · Dining', short: 'Din', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', round: 'tx5', filter: t => t.subCategory === 'Dining_Out' },
-    { id: 'uob_onl', label: 'UOB Plat · Non-Dining', short: 'Onl', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', round: 'tx5', filter: t => t.subCategory !== 'Dining_Out' },
+    { id: 'ls_food', label: 'Lady Solitaire · Food', short: 'Food', abbr: 'F', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', round: 'mo5', filter: t => t.category === 'Food' },
+    { id: 'ls_trv',  label: 'Lady Solitaire · Travel', short: 'Trv', abbr: 'T', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', round: 'mo5', filter: t => t.category === 'Travel' },
+    { id: 'uob_con', label: 'UOB Plat · Contactless', short: 'Con', abbr: 'C', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', round: 'tx5', filter: t => !isUobOnlineTx(t) },
+    { id: 'uob_onl', label: 'UOB Plat · Online', short: 'Onl', abbr: 'O', acct: 'UOB Platinum', program: 'UOB', cap: 600, cycle: 'cal', round: 'tx5', filter: t => isUobOnlineTx(t) },
     { id: 'crmc',    label: 'Citi Rewards (9th–8th)', short: 'Cap', acct: 'Citi Rewards', program: 'CRMC', cap: 1000, cycle: '9th', round: 'none', filter: () => true },
     { id: 'dbsw',    label: 'DBS Woman · Online', short: 'Cap', acct: 'DBS Woman', program: 'DBS', cap: 1000, cycle: 'cal', round: 'none', filter: () => true },
     { id: 'hsbc',    label: 'HSBC Revolution', short: 'Cap', acct: 'HSBC Revolution', program: 'HSBC', cap: 1000, cycle: 'cal', round: 'none', filter: () => true }
@@ -1111,26 +1117,14 @@
         title: `${c.label}: S$${c.spent.toFixed(0)} / S$${c.cap} (${c.range})`
       };
     }
-    // Split-cap card (Lady Solitaire / UOB Platinum): match current form category/subCategory live
-    const probe = { category: form.category, subCategory: form.subCategory };
-    const matched = list.find(c => c.filter(probe));
-    if (matched) {
-      const cls = matched.over || matched.pct >= 95 ? 'full' : matched.pct >= 75 ? 'warn' : 'ok';
-      return {
-        text: fmtCapRemText(matched, true),
-        pill: fmtCapRemText(matched, true),
-        pct: matched.pct,
-        cls,
-        title: list.map(x => `${x.label}: S$${x.spent.toFixed(0)}/${x.cap}`).join(' · ')
-      };
-    }
-    // Fallback (e.g. non-Food/Travel category on Lady Solitaire): show both buckets compactly
+    // Split-cap cards (Lady Solitaire F/T & UOB Platinum C/O): always display both buckets side-by-side
     const worst = list.reduce((a, b) => (b.pct > a.pct ? b : a), list[0]);
     const cls = worst.over || worst.pct >= 95 ? 'full' : worst.pct >= 75 ? 'warn' : 'ok';
-    const compactBoth = list.map(x => `${x.short[0]}:${x.rem < 0 ? '0' : Math.floor(x.rem)}`).join(' · ');
+    const compactBoth = list.map(x => `${x.abbr || x.short[0]}:${x.rem < 0 ? '0' : Math.floor(x.rem)}`).join(' · ');
+    const pillBoth = list.map(x => `${x.abbr || x.short[0]} S$${Math.max(0, Math.floor(x.rem))}`).join(' · ');
     return {
       text: compactBoth,
-      pill: list.map(x => `${x.short} S$${Math.max(0, Math.floor(x.rem))}`).join(' · '),
+      pill: pillBoth,
       pct: worst.pct,
       cls,
       title: list.map(x => `${x.label}: S$${x.spent.toFixed(0)}/${x.cap}`).join(' · ')
@@ -1172,8 +1166,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v19 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v19 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v19 · Not synced yet.');
+      ? 'v20 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v20 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v20 · Not synced yet.');
   }
 
   async function apiGet(action) {
