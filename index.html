@@ -230,6 +230,22 @@
     .chip.tag { padding: 5px 9px; font-size: 11px; }
     .chip.tag.active { background: var(--purp); color: var(--purp-fg); border-color: var(--purp); }
 
+    /* Contextual UOB Platinum Contactless / Online Toggle (0px extra vertical height) */
+    .uob-mode-seg {
+      display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 999px;
+      text-transform: none; letter-spacing: 0;
+    }
+    .uob-mode-seg.hidden { display: none; }
+    .uob-mode-seg button {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      color: var(--muted); background: transparent; line-height: 1.25;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .uob-mode-seg button.active {
+      background: var(--accent); color: var(--accent-fg);
+    }
+
     /* Buttons */
     .btn-primary {
       width: 100%; padding: 13px; border-radius: 9px; font-weight: 700; font-size: 15px;
@@ -471,6 +487,10 @@
         <div id="fromAcctSection">
           <div class="card-title">
             <span id="fromAcctTitle">Pay From</span>
+            <div id="uobModeWrap" class="uob-mode-seg hidden" role="group" aria-label="UOB Platinum Bonus Category">
+              <button type="button" data-uob="contactless" class="active">Contactless</button>
+              <button type="button" data-uob="online">Online</button>
+            </div>
           </div>
           <div id="fromPinnedStrip" class="hscroll" style="margin-bottom:5px;"></div>
           <button id="fromAcctBtn" type="button" class="log-acct-btn" aria-label="Choose From Account"></button>
@@ -801,11 +821,14 @@
   };
 
   // Card Bonus Cap Rules (matched to your 5 SG miles cards)
+  const UOB_ONLINE_KW = /(\bonline\b|shopee|lazada|amazon|redmart|qoo10|grabfood|foodpanda|deliveroo|klook|agoda|trip\.com|taobao|shein|iherb|zalora)/i;
+  const isSimplyGoTx = t => t.category === 'Transport' && t.subCategory === 'Public';
   const isUobOnlineTx = t => {
-    const n = String(t.note || '').toLowerCase();
-    if (/(contactless|paywave|gpay|google pay|apple pay|simplygo|\btap\b)/.test(n)) return false;
-    if (/(online|shopee|lazada|amazon|redmart|qoo10|grabfood|foodpanda|deliveroo|klook|agoda|trip\.com)/.test(n)) return true;
-    return t.subCategory !== 'Dining_Out';
+    const n = String(t.note || '');
+    if (/\[contactless\]/i.test(n) || /(contactless|paywave|gpay|google pay|apple pay|simplygo|\btap\b)/i.test(n)) return false;
+    if (/\[online\]/i.test(n)) return true;
+    if (t.subCategory === 'Dining_Out' || isSimplyGoTx(t)) return false;
+    return UOB_ONLINE_KW.test(n);
   };
   const CAP_RULES = [
     { id: 'ls_food', label: 'Lady Solitaire · Food', short: 'Food', abbr: 'F', acct: 'Lady Solitaire', program: 'UOB', cap: 750, cycle: 'cal', round: 'mo5', filter: t => t.category === 'Food' },
@@ -900,6 +923,8 @@
     tagManual: false,
     fxManual: false,
     dateTimeManual: false,
+    uobMode: 'contactless',
+    uobModeManual: false,
     context: ''
   };
 
@@ -1051,16 +1076,21 @@
     return CAP_RULES.map(rule => {
       const st = rule.cycle === '9th' ? c9Start : calStart;
       const en = rule.cycle === '9th' ? c9End : calEnd;
-      let rawSpent = 0, qualSpent = 0;
+      let rawSpent = 0, qualSpent = 0, simplyGoRaw = 0;
       for (const t of txs) {
         if (t.type !== 'Expense' || t.fromAccount !== rule.acct) continue;
         if (t.date < st || t.date > en) continue;
         if (rule.filter(t)) {
           const amt = Math.max(0, Number(t.sgdAmount) || 0);
           rawSpent += amt;
-          qualSpent += (rule.round === 'tx5') ? (Math.floor(amt / 5) * 5) : amt;
+          if (rule.id === 'uob_con' && isSimplyGoTx(t)) {
+            simplyGoRaw += amt;
+          } else {
+            qualSpent += (rule.round === 'tx5') ? (Math.floor(amt / 5) * 5) : amt;
+          }
         }
       }
+      if (simplyGoRaw > 0) qualSpent += Math.floor(simplyGoRaw / 5) * 5;
       const spentR = rule.round === 'mo5' ? (Math.floor(rawSpent / 5) * 5) : r2(qualSpent);
       const rem = r2(rule.cap - spentR);
       return { ...rule, spent: spentR, rawSpent: r2(rawSpent), rem, pct: Math.min(100, (spentR / rule.cap) * 100), over: spentR > rule.cap, range: `${st.slice(5)} → ${en.slice(5)}` };
@@ -1166,8 +1196,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v20 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v20 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v20 · Not synced yet.');
+      ? 'v21 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v21 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v21 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -1547,6 +1577,23 @@
     const fa = getAcc(form.fromAccount), ta = getAcc(form.toAccount);
     $('fromAcctBtn').innerHTML = renderBtnInner(fa);
     $('toAcctBtn').innerHTML = renderBtnInner(ta);
+    syncUobModeUI();
+  }
+
+  function syncUobModeUI() {
+    const wrap = $('uobModeWrap');
+    if (!wrap) return;
+    const isUobExp = form.type === 'Expense' && form.fromAccount === 'UOB Platinum';
+    wrap.classList.toggle('hidden', !isUobExp);
+    if (!isUobExp) return;
+    if (!form.uobModeManual) {
+      const noteVal = $('noteInput')?.value || '';
+      const forceContactless = form.subCategory === 'Dining_Out' || (form.category === 'Transport' && form.subCategory === 'Public');
+      form.uobMode = (!forceContactless && UOB_ONLINE_KW.test(noteVal)) ? 'online' : 'contactless';
+    }
+    wrap.querySelectorAll('button[data-uob]').forEach(b => {
+      b.classList.toggle('active', b.dataset.uob === form.uobMode);
+    });
   }
 
   function openAccountPickerModal(which, onPick) {
@@ -2347,6 +2394,8 @@
     form.tagManual = false;
     form.fxManual = false;
     form.dateTimeManual = false;
+    form.uobMode = 'contactless';
+    form.uobModeManual = false;
     $('editBanner').classList.add('hidden');
     $('saveTxBtn').textContent = 'Save Transaction';
     $('amtInput').value = '';
@@ -2390,6 +2439,15 @@
       finalFx = r6(sgdAmt / amt);
     }
 
+    let finalNote = $('noteInput').value.replace(/\s*\[(online|contactless)\]\s*/ig, ' ').trim();
+    if (form.type === 'Expense' && form.fromAccount === 'UOB Platinum') {
+      if (form.uobMode === 'online') {
+        finalNote = finalNote ? `${finalNote} [Online]` : '[Online]';
+      } else if (UOB_ONLINE_KW.test(finalNote)) {
+        finalNote = `${finalNote} [Contactless]`;
+      }
+    }
+
     const tx = {
       id: form.editId || uuid(),
       date: normalizeDateStr($('dateInput').value) || todayStr(),
@@ -2408,7 +2466,7 @@
       balToAfter: null,
       tag: form.type === 'Transfer' ? '' : form.tag,
       context: $('contextSelect').value || '',
-      note: $('noteInput').value.trim(),
+      note: finalNote,
       _pending: !cfg.demo
     };
 
@@ -2459,6 +2517,8 @@
     form.tagManual = true;
     form.fxManual = tx.currency !== 'SGD';
     form.dateTimeManual = true;
+    form.uobMode = (tx.fromAccount === 'UOB Platinum' && isUobOnlineTx(tx)) ? 'online' : 'contactless';
+    form.uobModeManual = tx.fromAccount === 'UOB Platinum';
     form.context = tx.context || '';
 
     $('amtInput').value = tx.amount;
@@ -2466,7 +2526,7 @@
     $('toAmtInput').value = tx.toAmount !== null && tx.toAmount !== undefined ? tx.toAmount : '';
     $('dateInput').value = normalizeDateStr(tx.date);
     $('timeInput').value = normalizeTimeStr(tx.time);
-    $('noteInput').value = tx.note || '';
+    $('noteInput').value = String(tx.note || '').replace(/\s*\[(online|contactless)\]\s*/ig, ' ').trim();
     $('editBanner').classList.remove('hidden');
     $('saveTxBtn').textContent = 'Update Transaction';
     syncTypeButtons();
@@ -2836,6 +2896,17 @@
     $('nowDtBtn').addEventListener('click', () => {
       refreshNowDateTime(true);
       toast('Date & time set to now');
+    });
+    $('uobModeWrap').addEventListener('click', e => {
+      const b = e.target.closest('button[data-uob]'); if (!b) return;
+      form.uobMode = b.dataset.uob;
+      form.uobModeManual = true;
+      syncUobModeUI();
+    });
+    $('noteInput').addEventListener('input', () => {
+      if (form.type === 'Expense' && form.fromAccount === 'UOB Platinum' && !form.uobModeManual) {
+        syncUobModeUI();
+      }
     });
 
     $('saveTxBtn').addEventListener('click', saveCurrentTx);
