@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ag-ledger-shell-v21';
+const CACHE_NAME = 'ag-ledger-shell-v22';
 const ASSETS = [
   './',
   './index.html',

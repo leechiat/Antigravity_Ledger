@@ -1196,8 +1196,8 @@
     const showSetup = !cfg.demo && (!cfg.url || !cfg.key);
     $('setupBanner').classList.toggle('hidden', !showSetup);
     $('lastSyncLbl').textContent = cfg.demo
-      ? 'v21 · Running in local Demo Mode (changes stay on this device).'
-      : (cfg.lastSync ? `v21 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v21 · Not synced yet.');
+      ? 'v22 · Running in local Demo Mode (changes stay on this device).'
+      : (cfg.lastSync ? `v22 · Last synced: ${new Date(cfg.lastSync).toLocaleString()}` : 'v22 · Not synced yet.');
   }
 
   async function apiGet(action) {
@@ -1313,6 +1313,8 @@
   // =========================================================================
   // LOCAL OPTIMISTIC BALANCE APPLY (0ms Instant Feedback!)
   // =========================================================================
+  const ZERO_BAL_ACCTS = { Vouchers: true };
+
   function computeLocalDeltas(tx) {
     const hasToAmt = tx.toAmount !== null && tx.toAmount !== undefined && tx.toAmount !== '' && !isNaN(Number(tx.toAmount));
     let dFrom = 0, dTo = 0;
@@ -1325,15 +1327,23 @@
       return { dFrom, dTo };
     }
     if (tx.type === 'Expense' && fAcc) {
-      const nativeAmt = (hasToAmt && tx.currency !== fAcc.currency)
-        ? Math.abs(Number(tx.toAmount))
-        : convertAmt(tx.amount, tx.currency, fAcc.currency, tx.fxToSgd);
-      dFrom = -r2(nativeAmt);
+      if (ZERO_BAL_ACCTS[fAcc.name]) {
+        dFrom = 0;
+      } else {
+        const nativeAmt = (hasToAmt && tx.currency !== fAcc.currency)
+          ? Math.abs(Number(tx.toAmount))
+          : convertAmt(tx.amount, tx.currency, fAcc.currency, tx.fxToSgd);
+        dFrom = -r2(nativeAmt);
+      }
     } else if (tx.type === 'Income' && tAcc) {
-      const nativeAmt = (hasToAmt && tx.currency !== tAcc.currency)
-        ? Math.abs(Number(tx.toAmount))
-        : convertAmt(tx.amount, tx.currency, tAcc.currency, tx.fxToSgd);
-      dTo = r2(nativeAmt);
+      if (ZERO_BAL_ACCTS[tAcc.name]) {
+        dTo = 0;
+      } else {
+        const nativeAmt = (hasToAmt && tx.currency !== tAcc.currency)
+          ? Math.abs(Number(tx.toAmount))
+          : convertAmt(tx.amount, tx.currency, tAcc.currency, tx.fxToSgd);
+        dTo = r2(nativeAmt);
+      }
     } else if (tx.type === 'Transfer') {
       if (fAcc) dFrom = -r2(convertAmt(tx.amount, tx.currency, fAcc.currency, tx.fxToSgd));
       if (tAcc) {
@@ -1347,16 +1357,16 @@
   function applyLocalRecalc() {
     // Replays local opening -> current for Demo mode or optimistic edit/delete
     const map = {};
-    db.accounts.forEach(a => { map[a.name] = a.opening; });
+    db.accounts.forEach(a => { map[a.name] = ZERO_BAL_ACCTS[a.name] ? 0 : a.opening; });
     const chron = db.transactions.slice().sort((a, b) => txSortKey(a).localeCompare(txSortKey(b)));
     chron.forEach(t => {
       const { dFrom, dTo } = computeLocalDeltas(t);
       if (t.fromAccount && map.hasOwnProperty(t.fromAccount)) {
-        map[t.fromAccount] = r2(map[t.fromAccount] + dFrom);
+        map[t.fromAccount] = ZERO_BAL_ACCTS[t.fromAccount] ? 0 : r2(map[t.fromAccount] + dFrom);
         t.balFromAfter = map[t.fromAccount];
       } else t.balFromAfter = null;
       if (t.toAccount && map.hasOwnProperty(t.toAccount)) {
-        map[t.toAccount] = r2(map[t.toAccount] + dTo);
+        map[t.toAccount] = ZERO_BAL_ACCTS[t.toAccount] ? 0 : r2(map[t.toAccount] + dTo);
         t.balToAfter = map[t.toAccount];
       } else t.balToAfter = null;
     });
@@ -1395,6 +1405,28 @@
       }
       if (res.miles) db.miles = res.miles;
       if (res.contexts) db.contexts = res.contexts;
+
+      // Auto-reconcile fallback for zero-balance accounts (e.g. Vouchers) if older Apps Script backend left a non-zero balance
+      if (action === 'addTx' || action === 'updateTx' || action === 'deleteTx') {
+        const vAcc = (db.accounts || []).find(a => ZERO_BAL_ACCTS[a.name]);
+        const touchedV = action === 'deleteTx' || (payload.tx && (ZERO_BAL_ACCTS[payload.tx.fromAccount] || ZERO_BAL_ACCTS[payload.tx.toAccount]));
+        if (touchedV && vAcc && Math.abs(vAcc.balance) >= 0.005) {
+          try {
+            const recRes = await apiPost({
+              action: 'reconcile',
+              account: vAcc.name,
+              actualBalance: 0,
+              mode: 'adjust',
+              txId: uuid(),
+              date: (payload.tx && payload.tx.date) || todayStr(),
+              time: (payload.tx && payload.tx.time) || nowTimeStr(),
+              note: 'Auto-offset voucher spend'
+            });
+            if (recRes.accounts) db.accounts = recRes.accounts;
+          } catch (_) { /* non-fatal */ }
+        }
+      }
+
       saveJson(LS.DATA, db);
       cfg.lastSync = new Date().toISOString();
       saveJson(LS.CFG, cfg);
@@ -1537,16 +1569,18 @@
             <div class="cap-bar"><div class="cap-fill ${barCls}" style="width:${capInfo.pct}%"></div></div>
           </button>`;
       }
-      const negCls = a.balance < 0 ? 'neg' : '';
+      const isZeroBal = Boolean(ZERO_BAL_ACCTS[a.name]);
+      const negCls = !isZeroBal && a.balance < 0 ? 'neg' : '';
       return `
         <button type="button" class="acct-chip ${a.name === selectedName ? 'active' : ''}" data-which="${which}" data-acct="${esc(a.name)}">
           <div class="ac-name">${esc(a.name)}</div>
-          <div class="ac-sub num ${negCls}">${fmtCompactBal(a.balance, a.currency)}</div>
+          <div class="ac-sub num ${negCls}">${isZeroBal ? 'Auto S$0' : fmtCompactBal(a.balance, a.currency)}</div>
         </button>`;
     }).join('');
 
     const renderBtnInner = (acc) => {
       if (!acc) return `<span class="muted">Select account…</span><span class="muted">▾</span>`;
+      const isZeroBal = Boolean(ZERO_BAL_ACCTS[acc.name]);
       const capInfo = pickCapDisplayForAcct(acc.name, caps);
       const pillCls = capInfo ? (capInfo.cls === 'full' ? 'full' : capInfo.cls === 'warn' ? 'warn' : '') : '';
       return `
@@ -1554,10 +1588,10 @@
           <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(acc.name)}</span>
           ${capInfo
             ? `<span class="cap-pill num ${pillCls}" title="${esc(capInfo.title)}">${esc(capInfo.pill)}</span>`
-            : `<span class="badge">${esc(acc.currency)}</span>`}
+            : (isZeroBal ? `<span class="badge">Auto S$0</span>` : `<span class="badge">${esc(acc.currency)}</span>`)}
         </span>
         <span style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-          <span class="num" style="font-size:12px;font-weight:700;color:${acc.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(acc.balance, acc.currency)}</span>
+          <span class="num" style="font-size:12px;font-weight:700;color:${!isZeroBal && acc.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${isZeroBal ? 'S$0.00' : fmtAmt(acc.balance, acc.currency)}</span>
           <span class="muted">▾</span>
         </span>`;
     };
@@ -1875,7 +1909,8 @@
     const bucketCnt = { Cash: 0, 'Credit Cards': 0, 'Tenant Deposits': 0, Investments: 0, 'Locked / Illiquid': 0 };
     activeAll.forEach(a => {
       const g = getDisplayGroup(a);
-      const sgd = a.balance * getFx(a.currency);
+      const effBal = ZERO_BAL_ACCTS[a.name] ? 0 : a.balance;
+      const sgd = effBal * getFx(a.currency);
       if (bucketSum[g] !== undefined) {
         bucketSum[g] += sgd;
         bucketCnt[g] += 1;
@@ -1930,18 +1965,26 @@
       if (!q) return true;
       return (a.name + ' ' + getDisplayGroup(a) + ' ' + a.currency + ' ' + (a.notes || '')).toLowerCase().includes(q);
     });
-    const shownSgd = accs.reduce((s, a) => s + a.balance * getFx(a.currency), 0);
+    const shownSgd = accs.reduce((s, a) => s + (ZERO_BAL_ACCTS[a.name] ? 0 : a.balance) * getFx(a.currency), 0);
     $('accSummarySgd').textContent = isFiltered
       ? `Filtered: ${fmtAmt(shownSgd, 'SGD')}`
       : `Net: ${fmtSgdTile(netAllSgd)}`;
 
+    const curYr = todayStr().slice(0, 4);
+    const zeroBalYtd = {};
+    (db?.transactions || []).forEach(t => {
+      if (t.type === 'Expense' && ZERO_BAL_ACCTS[t.fromAccount] && String(t.date || '').startsWith(curYr)) {
+        zeroBalYtd[t.fromAccount] = r2((zeroBalYtd[t.fromAccount] || 0) + (Number(t.sgdAmount) || 0));
+      }
+    });
+
     const grouped = groupAccountsOrdered(accs);
     $('accList').innerHTML = grouped.length ? grouped.map(([g, list]) => {
-      const grpSgd = list.reduce((s, a) => s + a.balance * getFx(a.currency), 0);
+      const grpSgd = list.reduce((s, a) => s + (ZERO_BAL_ACCTS[a.name] ? 0 : a.balance) * getFx(a.currency), 0);
       const currs = [...new Set(list.map(a => a.currency))];
       let grpSumTxt = fmtAmt(grpSgd, 'SGD');
       if (currs.length === 1 && currs[0] !== 'SGD') {
-        const grpNative = list.reduce((s, a) => s + a.balance, 0);
+        const grpNative = list.reduce((s, a) => s + (ZERO_BAL_ACCTS[a.name] ? 0 : a.balance), 0);
         grpSumTxt = `${fmtAmt(grpNative, currs[0])} · ≈ ${fmtAmt(grpSgd, 'SGD')}`;
       }
       return `
@@ -1950,19 +1993,24 @@
           <span class="gh-sum num" style="color:${grpSgd < 0 ? 'var(--err)' : 'var(--fg)'};">${grpSumTxt}</span>
         </div>
         ${list.map(a => {
-          const sgd = a.balance * getFx(a.currency);
+          const isZeroBal = Boolean(ZERO_BAL_ACCTS[a.name]);
+          const dispBal = isZeroBal ? 0 : a.balance;
+          const sgd = dispBal * getFx(a.currency);
+          const subTxt = isZeroBal
+            ? `Auto-zero expense clearing · Used ${curYr}: ${fmtAmt(zeroBalYtd[a.name] || 0, 'SGD')}`
+            : a.notes;
           return `
             <div class="list-item" style="cursor:pointer;" data-reconcile="${esc(a.name)}">
               <div class="li-main">
                 <div class="li-title">
                   <span>${esc(a.name)}</span>
-                  <span class="badge">${esc(a.currency)}</span>
+                  <span class="badge">${isZeroBal ? 'Auto S$0' : esc(a.currency)}</span>
                 </div>
-                ${a.notes ? `<div class="li-sub">${esc(a.notes)}</div>` : ''}
+                ${subTxt ? `<div class="li-sub">${esc(subTxt)}</div>` : ''}
               </div>
               <div class="li-right num">
-                <div style="font-weight:700;color:${a.balance < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(a.balance, a.currency)}</div>
-                ${a.currency !== 'SGD' ? `<div class="li-sub">≈ ${fmtAmt(sgd, 'SGD')}</div>` : ''}
+                <div style="font-weight:700;color:${dispBal < 0 ? 'var(--err)' : 'var(--fg)'};">${fmtAmt(dispBal, a.currency)}</div>
+                ${!isZeroBal && a.currency !== 'SGD' ? `<div class="li-sub">≈ ${fmtAmt(sgd, 'SGD')}</div>` : ''}
               </div>
             </div>`;
         }).join('')}`;
@@ -2482,15 +2530,27 @@
         const { dFrom, dTo } = computeLocalDeltas(tx);
         if (tx.fromAccount && getAcc(tx.fromAccount)) {
           const a = getAcc(tx.fromAccount);
-          a.balance = r2(a.balance + dFrom);
-          tx.balFromAfter = a.balance;
-          toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
+          if (ZERO_BAL_ACCTS[a.name]) {
+            a.balance = 0;
+            tx.balFromAfter = 0;
+            toastMsg = `Saved · ${a.name} (Auto S$0)`;
+          } else {
+            a.balance = r2(a.balance + dFrom);
+            tx.balFromAfter = a.balance;
+            toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
+          }
         }
         if (tx.toAccount && getAcc(tx.toAccount)) {
           const a = getAcc(tx.toAccount);
-          a.balance = r2(a.balance + dTo);
-          tx.balToAfter = a.balance;
-          if (toastMsg === 'Saved ✓') toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
+          if (ZERO_BAL_ACCTS[a.name]) {
+            a.balance = 0;
+            tx.balToAfter = 0;
+            if (toastMsg === 'Saved ✓') toastMsg = `Saved · ${a.name} (Auto S$0)`;
+          } else {
+            a.balance = r2(a.balance + dTo);
+            tx.balToAfter = a.balance;
+            if (toastMsg === 'Saved ✓') toastMsg = `Saved · ${a.name} ${fmtAmt(a.balance, a.currency)}`;
+          }
         }
         db.transactions.unshift(tx);
         db.transactions.sort((a, b) => txSortKey(b).localeCompare(txSortKey(a)));
